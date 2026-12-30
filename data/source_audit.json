@@ -1,0 +1,237 @@
+{
+  "all_checked_by_calculation": true,
+  "cache_outside_repo": true,
+  "calculation_checks": [
+    {
+      "abs_diff": 0.0010542788024139327,
+      "checked_by_calculation": true,
+      "computed": 84.25894572119759,
+      "printed": 84.26,
+      "quantity": "Omega_eff (2607.18757 Eq. 6)"
+    },
+    {
+      "abs_diff": 0.0010692423075866486,
+      "checked_by_calculation": true,
+      "computed": 1.3789307576924132,
+      "printed": 1.38,
+      "quantity": "omega_TO,eff (2607.18757 Sec. II.A)"
+    },
+    {
+      "audit_note": "0.242% rounding shift from omega_TO,1 printed as 1.24 meV (unrounded ~1.2385 meV)",
+      "checked_by_calculation": true,
+      "computed": 3722.8769416632003,
+      "printed": 3731.9,
+      "quantity": "LST product from rounded poles vs printed 3731.90 (2607.18757 Eq. A4)",
+      "rel_diff_pct": 0.2417818895683097
+    }
+  ],
+  "pdf_count": 12,
+  "rendered_2607_inspected": [
+    "p02.png",
+    "p03.png",
+    "p05.png",
+    "p06.png",
+    "p07.png",
+    "p08.png",
+    "p09.png",
+    "p13.png"
+  ],
+  "rendered_2607_pages": [
+    "p01.png",
+    "p02.png",
+    "p03.png",
+    "p04.png",
+    "p05.png",
+    "p06.png",
+    "p07.png",
+    "p08.png",
+    "p09.png",
+    "p10.png",
+    "p11.png",
+    "p12.png",
+    "p13.png",
+    "p14.png",
+    "p15.png",
+    "p16.png",
+    "p17.png",
+    "p18.png"
+  ],
+  "sources": [
+    {
+      "id": "arXiv:1912.01509",
+      "pattern_hits": {
+        "Migdal": true,
+        "SrTiO": true,
+        "anti-adiabatic": true,
+        "vertex": true
+      },
+      "pdf_bytes": 5134402,
+      "pdf_cached": true,
+      "pdf_sha256": "4dafba58d6e6459d44a99483c53fc0a52c7122973ca64b6a8568fa82ed4dec63",
+      "role": "card source (posed, Ann. Phys. 417, 168107, 2020)",
+      "text_source": "1912.01509_p1_25.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:2607.18757",
+      "pattern_hits": {
+        "102:14|102\\.14": true,
+        "1:38|1\\.38": true,
+        "21:80|21\\.80": true,
+        "3731:90|3731\\.90": true,
+        "55:72|55\\.72": true,
+        "6:16|6\\.16": true,
+        "84:26|84\\.26": true,
+        "Vertex corrections": true
+      },
+      "pdf_bytes": 1015037,
+      "pdf_cached": true,
+      "pdf_sha256": "154f33b715ce8f5decd97ea4c6293d7e10b4a71f6a9bcb8f66af41730f2dea38",
+      "role": "card source (restated as open; primary benchmark model, 2026)",
+      "text_source": "2607.18757.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:2412.05374",
+      "pattern_hits": {
+        "Eliashberg": true,
+        "Rashba": true,
+        "SrTiO": true
+      },
+      "pdf_bytes": 11683114,
+      "pdf_cached": true,
+      "pdf_sha256": "06bcb4e45cfd4e70c55571e3b81263b056a1d7954b4d37348ce7635f8a207067",
+      "role": "card settled[0] (Saha, Gastiasoro, Ruhman, Klein 2024/2025)",
+      "text_source": "2412.05374_p1_12.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:2610.22037",
+      "pattern_hits": {
+        "Appendix F": true,
+        "crossed": true,
+        "ladder": true
+      },
+      "pdf_bytes": 2032680,
+      "pdf_cached": true,
+      "pdf_sha256": "71ae9b9b88fb9438e4923f73c4e4560c5f833440f58f37a24cdecc604c4793f7",
+      "role": "2026 related work (Das Sarma & Chou, Sec. VIII.2 Eq. 35)",
+      "text_source": "2610.22037.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:1803.06993",
+      "pattern_hits": {
+        "10": true,
+        "Vertex corrections": true,
+        "\\(48\\)": true,
+        "\\(50\\)": true
+      },
+      "pdf_bytes": 470601,
+      "pdf_cached": true,
+      "pdf_sha256": "7677c9ad8f479fb942e0c0d05a1a861f499d0be2c350e615c646982e33af3a6b",
+      "role": "prior static vertex estimate (Wolfle & Balatsky, PRB 98, 104505, App. C)",
+      "text_source": "1803.06993.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:1901.11065",
+      "pattern_hits": {
+        "HIGH-FREQUENCY LO": true,
+        "static": true,
+        "vertex correction": true
+      },
+      "pdf_bytes": 163865,
+      "pdf_cached": true,
+      "pdf_sha256": "70b53520abf7319d954e3a76d9a3c9a1bf79f1695992603d0b76a571ca3cabad",
+      "role": "prior dynamical critique (Ruhman & Lee, PRB 100, 226501, Sec. V)",
+      "text_source": "1901.11065.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:1901.00344",
+      "pattern_hits": {
+        "Eliashberg": true,
+        "bound\\s*state": true,
+        "vertex": true
+      },
+      "pdf_bytes": 817991,
+      "pdf_cached": true,
+      "pdf_sha256": "5872e788481c7f28ba33d2edfeaae4abfc6f7f1b9b959f188f9b4462f4aecbf5",
+      "role": "dilute pairing theory (Gastiasoro, Chubukov, Fernandes, PRB 99, 094524)",
+      "text_source": "1901.00344.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:2112.03490",
+      "pattern_hits": {
+        "4\\.9": true,
+        "threshold": true,
+        "vertex": true
+      },
+      "pdf_bytes": 703772,
+      "pdf_cached": true,
+      "pdf_sha256": "fa0da5b73671385612b79b7e6a900fdf5114646388a7fe9f0ea42e42ea0dcd77",
+      "role": "finite-f dilute threshold (Phan & Chubukov, PRB 105, 064518, Eq. 7)",
+      "text_source": "2112.03490.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:2004.01281",
+      "pattern_hits": {
+        "Eliashberg": true,
+        "Migdal": true
+      },
+      "pdf_bytes": 1965437,
+      "pdf_cached": true,
+      "pdf_sha256": "12d8294177e113849f97f71d102818e4320551569638a2432f14b9eb00755920",
+      "role": "Migdal-Eliashberg validity review (Chubukov et al., Ann. Phys. 417, 168190)",
+      "text_source": "2004.01281.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:2604.14294",
+      "pattern_hits": {
+        "Migdal": true,
+        "bipolaron": true,
+        "polaron": true
+      },
+      "pdf_bytes": 33082610,
+      "pdf_cached": true,
+      "pdf_sha256": "08bb3c460a5765cc94921a2bc21414c5858f59acebfd3271bbd3ff76e5da5b81",
+      "role": "2026 ME breakdown via polarons/bipolarons (Chubukov, Esterlis, Abanov, Prokof'ev)",
+      "text_source": "2604.14294_p1_6.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:2512.19382",
+      "pattern_hits": {
+        "Coulomb": true,
+        "Diagrammatic": true,
+        "vertex": true
+      },
+      "pdf_bytes": 1351249,
+      "pdf_cached": true,
+      "pdf_sha256": "54744bb572fa35870658574acce315597f44f2c8d68577456aa2a0395bc5dbd1",
+      "role": "2025/2026 DiagMC Coulomb pseudopotential & vertex (Cai et al.)",
+      "text_source": "2512.19382_p1_6.clean.txt",
+      "text_verified": true
+    },
+    {
+      "id": "arXiv:2605.21700",
+      "pattern_hits": {
+        "Eliashberg": true,
+        "GW": true,
+        "plasmon": true
+      },
+      "pdf_bytes": 2779734,
+      "pdf_cached": true,
+      "pdf_sha256": "ac3937dab92f0fe4649ec069938a48fd25908a8d6115bbdf3a1627337a98ae8a",
+      "role": "2026 s-qpGW superconductors (Spataru, Renskers, Margine)",
+      "text_source": "2605.21700_p1_6.clean.txt",
+      "text_verified": true
+    }
+  ],
+  "text_verified_count": 12,
+  "total_sources": 12
+}

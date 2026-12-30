@@ -1,0 +1,14 @@
+# Compiled C++17 binaries
+cpp/scgw_vertex
+cpp/scgw_vertex_freq
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Never track PDFs, TeX sources, or temporary logs
+*.pdf
+*.tex
+*.out
+*.err

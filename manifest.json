@@ -1,0 +1,146 @@
+{
+  "file_count": 28,
+  "files": [
+    {
+      "bytes": 181,
+      "path": ".gitignore",
+      "sha256": "12bd56e36d524941ee35f2f48be030548d94e6268d76ba009eb7257395c2c407"
+    },
+    {
+      "bytes": 3949,
+      "path": "README.md",
+      "sha256": "18bd9f0217efe776b367352ee4c29dde2ab6702aae075a116cb1ac7e16ca7565"
+    },
+    {
+      "bytes": 111605,
+      "path": "cpp/scgw_vertex.cpp",
+      "sha256": "a3567b8bbb077e92eee6dc73933bcf10084efc4fa22de527806c86ca233e7b86"
+    },
+    {
+      "bytes": 85747,
+      "path": "cpp/scgw_vertex_freq.cpp",
+      "sha256": "b06e39f54dff2fdeac185c5f18fd6621f0dff7ec9e7881bb875a82c35bc0cf57"
+    },
+    {
+      "bytes": 1718,
+      "path": "data/cpp_convergence_freq.json",
+      "sha256": "030c9e60364d28b84c97547f38a61accf0f5c7a2b1b6da45525ba32fc3c0fff1"
+    },
+    {
+      "bytes": 6545,
+      "path": "data/cpp_finite_f_freq.json",
+      "sha256": "49df027d0c33cbbabed9c0d41517b2a517b4b61d4b66a843d4e00098c3d2e969"
+    },
+    {
+      "bytes": 998,
+      "path": "data/cpp_polaron.json",
+      "sha256": "142f90dfb2467d70b20b079984144463c2d2d0e8c0effabc0f0752b25e43131a"
+    },
+    {
+      "bytes": 3590,
+      "path": "data/cpp_reconcile.json",
+      "sha256": "75eb925261438dc256f4e54d0258959aa51d29948c5a7290ba981d8cceb9e479"
+    },
+    {
+      "bytes": 27309,
+      "path": "data/cpp_scgw_vertex_freq.json",
+      "sha256": "2524ddbdc1e989fa2d03eb8d56d2950d385ba97f10cce092467be2b16a1e1cb1"
+    },
+    {
+      "bytes": 35562,
+      "path": "data/results_t1.json",
+      "sha256": "f1f2ea7e359703943b558782a09717ae159f3a8671892b61784fdd718afeab11"
+    },
+    {
+      "bytes": 2148,
+      "path": "data/results_t2.json",
+      "sha256": "8a070781d99de4bc452832085b3a49e72835283b814e2f5e932f3ec9e24a5a44"
+    },
+    {
+      "bytes": 15270,
+      "path": "data/results_t4.json",
+      "sha256": "a28cb6d08fc284a25e57254a69809885da9d7c1310a72d30448b2f12c1ecc388"
+    },
+    {
+      "bytes": 24849,
+      "path": "data/results_t5.json",
+      "sha256": "0cdfdbd5936522f62a25674915eeb3218e0e2881fe38e086664128b4d41c7207"
+    },
+    {
+      "bytes": 7077,
+      "path": "data/source_audit.json",
+      "sha256": "a97c63d7f765d03b6316aa8e10ebda14239c101c28f09e9472dc2f30db55cbcf"
+    },
+    {
+      "bytes": 701,
+      "path": "data/summary.json",
+      "sha256": "981ab223c6b343db5cbe2ab3dac5536789c2a0733caad058ff2d0513634cb342"
+    },
+    {
+      "bytes": 7405,
+      "path": "log.md",
+      "sha256": "4e132bacd3bebee2226be3db83b6c637ba97c81d782828757ca083bb2ab2f8de"
+    },
+    {
+      "bytes": 21837,
+      "path": "proof.md",
+      "sha256": "77e5d86faac00db675797a5819de15bee8a6114fcb32330105dea3d661a3b97b"
+    },
+    {
+      "bytes": 9130,
+      "path": "scripts/audit_sources.py",
+      "sha256": "aafb460d340a24eb3994659c921887c8a3233dc3efe28a230314641bdcf3d1da"
+    },
+    {
+      "bytes": 4413,
+      "path": "scripts/common.py",
+      "sha256": "11afd43be60c36d2fea5bec6e9df168ca34ba1372fdde7166e47b8909d6a419e"
+    },
+    {
+      "bytes": 29279,
+      "path": "scripts/theorem1_ward_lw.py",
+      "sha256": "dd0fa61f09fc520545d2bcfa9e52cbd37dc2671b712e30f45b071470fe434892"
+    },
+    {
+      "bytes": 6630,
+      "path": "scripts/theorem2_polaron_dilute.py",
+      "sha256": "abe73f090c2a147e57d2c24a0af4bfacf1023d898ced5846b79ca2ec1ae63f58"
+    },
+    {
+      "bytes": 12713,
+      "path": "scripts/theorem4_finite_f.py",
+      "sha256": "4ea3f118e104cc753427161a76d535d5952ba95189fb526b3d8f6e99f9f58d5e"
+    },
+    {
+      "bytes": 14369,
+      "path": "scripts/theorem5_reconcile.py",
+      "sha256": "9f5ab42721e64dd5c0ae34b6bad59a564a4205d98af483fbdeb31b1eb999cd44"
+    },
+    {
+      "bytes": 10544,
+      "path": "scripts/verify_all.py",
+      "sha256": "b1c89071916e35d31de2ea27813a7771ff465e31e8d117854e35113f0b04223d"
+    },
+    {
+      "bytes": 4829,
+      "path": "sources.md",
+      "sha256": "accdb261452166c269b35d2311b63d80923fdaa85d02495cf414c02009771ebb"
+    },
+    {
+      "bytes": 10087,
+      "path": "tests/test_tamper.py",
+      "sha256": "b3ff2c0eb98e138e23234c26b7bb37ed5b21329d9362bbfcbc62895fea6929a2"
+    },
+    {
+      "bytes": 519,
+      "path": "trace/README.md",
+      "sha256": "0131ea7e3d5336d9514894d86dbccfb49d58aca9e4fa5036d0efec1f19d26e66"
+    },
+    {
+      "bytes": 2672,
+      "path": "trace/events.jsonl",
+      "sha256": "af0663822b4b20eda59ccd95c1d214dd734f2d208fc7549b48eee0cc6c384947"
+    }
+  ],
+  "problem": "PC-2237"
+}

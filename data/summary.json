@@ -1,0 +1,22 @@
+{
+  "alpha_sum_3mode": 3.0229478183548486,
+  "by_key_count": 21,
+  "checks_passed": true,
+  "claim": "partial result",
+  "f_poles_STO": 0.00026860946941567414,
+  "finite_f_rows": 12,
+  "grid_rel_diff_pps12_vs_pps16": 0.0003452097304740509,
+  "gv_1e17_1K_dlam_Sigma_net_res": -0.1856325604,
+  "gv_1e17_1K_dlam_X": -0.2261589402,
+  "gv_1e17_1K_dlam_X_LH": 0.124787769,
+  "gv_1e17_1K_dlam_X_LL": -0.3446837158,
+  "gv_1e17_1K_dlam_Y": 0.3320361042,
+  "gv_1e17_1K_lambda": 0.6260163303,
+  "pdf_count": 12,
+  "polaron_sto_Z2_cross": 2.8626298051032,
+  "polaron_unit_alpha_E2_total": -0.015919628276879,
+  "problem": "PC-2237",
+  "scgw_run_count": 21,
+  "text_verified_count": 12,
+  "vertex_run_count": 10
+}

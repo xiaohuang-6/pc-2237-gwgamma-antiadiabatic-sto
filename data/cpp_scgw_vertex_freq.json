@@ -1,0 +1,162 @@
+{
+  "mode": "scgw_suite_direct_freq",
+  "n_mc": 800000,
+  "runs": [
+    {
+      "n_cm3": 1e+16, "T_K": 1, "method": "G0W0",
+      "EF_meV": 0.08059677095, "mu_eff_meV": -0.01253217448, "Sig_re_kF0_meV": -241.2600073,
+      "lambda": 2.239656588, "lambda_min": -3.367529538, "Z_kF": 2.506474888, "gap_node_meV": 15.87582889,
+      "dlam_dT_per_K": 0, "scf_iters": 1, "scf_res": 0, "n_FS_cross": 0, "Nk": 88, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+16, "T_K": 1, "method": "GW0",
+      "EF_meV": 0.08059677095, "mu_eff_meV": -185.0942355, "Sig_re_kF0_meV": -185.0817034,
+      "lambda": 0.6718103415, "lambda_min": -1.465644613, "Z_kF": 1.914055644, "gap_node_meV": 25.32642545,
+      "dlam_dT_per_K": 0, "scf_iters": 22, "scf_res": 6.587727101e-05, "n_FS_cross": 1, "Nk": 88, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+16, "T_K": 1, "method": "scGW",
+      "EF_meV": 0.08059677095, "mu_eff_meV": -185.0852172, "Sig_re_kF0_meV": -185.072685,
+      "lambda": 0.6713739736, "lambda_min": -1.465776114, "Z_kF": 1.914968417, "gap_node_meV": 25.30782777,
+      "dlam_dT_per_K": -0.003247434345, "scf_iters": 22, "scf_res": 6.557087149e-05, "n_FS_cross": 1, "Nk": 88, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 1.001413107, "norm_err": 0.004193425825, "lam_gw_mc": 0.6408578472, "lam_gw_err": 0.01412851049, "dlam_X": -0.2536997246, "dlam_X_err": 0.01156613333, "dlam_X_LL": -0.3756219456, "dlam_X_LH": 0.1333021575, "dlam_X_HH": -0.01137993649, "dlam_Y": 0.3231887795, "dlam_Y_err": 0.06814267371, "dlam_Y_LL": -0.06061367224, "dlam_Y_LH": 0.402070798, "dlam_Y_HH": -0.01826834626, "dlam_Sigma_res": 2.444574456, "dlam_Sigma_res_err": 0.03209329257, "dlam_mu_res": -2.656605098, "delta_mu_res_meV": -37.90441323, "dlam_Sigma_net_res": -0.2004543545, "dlam_Sigma_net_res_err": 0.001516490516, "Z2_cross_res": 0.7780594659, "E2_cross_k0_meV": -37.8682254, "dlam_tot_XY_SigNet": -0.1309652996, "dlam_tot_err": 0.06913392195},
+      "vertex_seed2": {"norm_mc": 0.9983176097, "norm_err": 0.004208434287, "lam_gw_mc": 0.6470449703, "lam_gw_err": 0.01303182764, "dlam_X": -0.2727613611, "dlam_X_err": 0.01260286694, "dlam_X_LL": -0.3894438533, "dlam_X_LH": 0.1228549373, "dlam_X_HH": -0.006172445065, "dlam_Y": 0.05718310251, "dlam_Y_err": 0.08874751674, "dlam_Y_LL": -0.06751153671, "dlam_Y_LH": 0.1049840978, "dlam_Y_HH": 0.01971054139, "dlam_Sigma_res": 2.428239967, "dlam_Sigma_res_err": 0.0318056184, "dlam_mu_res": -2.663820748, "delta_mu_res_meV": -38.00736605, "dlam_Sigma_net_res": -0.1990720674, "dlam_Sigma_net_res_err": 0.001512413544, "Z2_cross_res": 0.7802262046, "E2_cross_k0_meV": -37.96897143, "dlam_tot_XY_SigNet": -0.414650326, "dlam_tot_err": 0.08965066301},
+      "vertex_avg": {"dlam_X": -0.2632305429, "dlam_X_LL": -0.3825328995, "dlam_X_LH": 0.1280785474, "dlam_X_HH": -0.008776190778, "dlam_Y": 0.190185941, "dlam_Y_LL": -0.06406260447, "dlam_Y_LH": 0.2535274479, "dlam_Y_HH": 0.0007210975622, "dlam_Sigma_res": 2.436407211, "dlam_mu_res": -2.660212923, "dlam_Sigma_net_res": -0.199763211, "sigma_res_regime": "antiadiabatic_valid", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -0.2728078128, "dT_lin_K": -84.00718345}
+    },
+    {
+      "n_cm3": 1e+17, "T_K": 1, "method": "G0W0",
+      "EF_meV": 0.3740970721, "mu_eff_meV": 0.3564388221, "Sig_re_kF0_meV": -241.605242,
+      "lambda": 2.766239836, "lambda_min": -3.767080896, "Z_kF": 2.496484688, "gap_node_meV": 16.28725516,
+      "dlam_dT_per_K": 0, "scf_iters": 1, "scf_res": 0, "n_FS_cross": 0, "Nk": 80, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+17, "T_K": 1, "method": "GW0",
+      "EF_meV": 0.3740970721, "mu_eff_meV": -186.4189904, "Sig_re_kF0_meV": -186.7754292,
+      "lambda": 0.6297157251, "lambda_min": -1.422223345, "Z_kF": 1.892104334, "gap_node_meV": 26.76908485,
+      "dlam_dT_per_K": 0, "scf_iters": 22, "scf_res": 6.600330574e-05, "n_FS_cross": 1, "Nk": 80, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+17, "T_K": 1, "method": "scGW",
+      "EF_meV": 0.3740970721, "mu_eff_meV": -186.3369563, "Sig_re_kF0_meV": -186.6933951,
+      "lambda": 0.62698689, "lambda_min": -1.423049607, "Z_kF": 1.897348548, "gap_node_meV": 26.49899007,
+      "dlam_dT_per_K": -0.01727077936, "scf_iters": 21, "scf_res": 9.766914121e-05, "n_FS_cross": 1, "Nk": 80, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 1.004355573, "norm_err": 0.004629518165, "lam_gw_mc": 0.6265514096, "lam_gw_err": 0.01276263046, "dlam_X": -0.2334325192, "dlam_X_err": 0.01615692093, "dlam_X_LL": -0.3500382569, "dlam_X_LH": 0.1301004526, "dlam_X_HH": -0.01349471495, "dlam_Y": 0.08340433014, "dlam_Y_err": 0.07915225909, "dlam_Y_LL": -0.06114243348, "dlam_Y_LH": 0.1758587056, "dlam_Y_HH": -0.03131194195, "dlam_Sigma_res": 1.370508026, "dlam_Sigma_res_err": 0.04369101131, "dlam_mu_res": -1.607126106, "delta_mu_res_meV": -38.52043556, "dlam_Sigma_net_res": -0.1838765978, "dlam_Sigma_net_res_err": 0.001194554839, "Z2_cross_res": 0.794115532, "E2_cross_k0_meV": -38.6311523, "dlam_tot_XY_SigNet": -0.3339047869, "dlam_tot_err": 0.08079327432},
+      "vertex_seed2": {"norm_mc": 0.9944210974, "norm_err": 0.004470500717, "lam_gw_mc": 0.6537126485, "lam_gw_err": 0.01454252083, "dlam_X": -0.2152520761, "dlam_X_err": 0.01083116161, "dlam_X_LL": -0.3230775009, "dlam_X_LH": 0.1148063322, "dlam_X_HH": -0.006980907406, "dlam_Y": 0.1421652405, "dlam_Y_err": 0.06806005613, "dlam_Y_LL": -0.06237181115, "dlam_Y_LH": 0.2144215044, "dlam_Y_HH": -0.009884452791, "dlam_Sigma_res": 1.350502621, "dlam_Sigma_res_err": 0.04361503792, "dlam_mu_res": -1.618609696, "delta_mu_res_meV": -38.79568023, "dlam_Sigma_net_res": -0.1862714608, "dlam_Sigma_net_res_err": 0.001204430806, "Z2_cross_res": 0.7899486904, "E2_cross_k0_meV": -38.53587601, "dlam_tot_XY_SigNet": -0.2593582964, "dlam_tot_err": 0.06892703357},
+      "vertex_avg": {"dlam_X": -0.2243422977, "dlam_X_LL": -0.3365578789, "dlam_X_LH": 0.1224533924, "dlam_X_HH": -0.01023781118, "dlam_Y": 0.1127847853, "dlam_Y_LL": -0.06175712231, "dlam_Y_LH": 0.195140105, "dlam_Y_HH": -0.02059819737, "dlam_Sigma_res": 1.360505323, "dlam_mu_res": -1.612867901, "dlam_Sigma_net_res": -0.1850740293, "sigma_res_regime": "antiadiabatic_valid", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -0.2966315416, "dT_lin_K": -17.17534198}
+    },
+    {
+      "n_cm3": 1e+17, "T_K": 2, "method": "scGW",
+      "EF_meV": 0.3740970721, "mu_eff_meV": -186.3578144, "Sig_re_kF0_meV": -186.6513903,
+      "lambda": 0.6147099646, "lambda_min": -1.420913773, "Z_kF": 1.897353077, "gap_node_meV": 28.6266841,
+      "dlam_dT_per_K": -0.009217682251, "scf_iters": 22, "scf_res": 6.511612446e-05, "n_FS_cross": 1, "Nk": 80, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 1.000439259, "norm_err": 0.004295006729, "lam_gw_mc": 0.611098648, "lam_gw_err": 0.01261036311, "dlam_X": -0.2521209198, "dlam_X_err": 0.01189527041, "dlam_X_LL": -0.3485905683, "dlam_X_LH": 0.1079148606, "dlam_X_HH": -0.01144521207, "dlam_Y": 0.1434922135, "dlam_Y_err": 0.1003846486, "dlam_Y_LL": -0.07082161209, "dlam_Y_LH": 0.1925504808, "dlam_Y_HH": 0.02176334473, "dlam_Sigma_res": 1.330291567, "dlam_Sigma_res_err": 0.02592604584, "dlam_mu_res": -1.517193421, "delta_mu_res_meV": -38.67673298, "dlam_Sigma_net_res": -0.182138314, "dlam_Sigma_net_res_err": 0.001165553264, "Z2_cross_res": 0.798082843, "E2_cross_k0_meV": -38.86617799, "dlam_tot_XY_SigNet": -0.2907670203, "dlam_tot_err": 0.1010936875},
+      "vertex_seed2": {"norm_mc": 0.9986679442, "norm_err": 0.004278300466, "lam_gw_mc": 0.6029409827, "lam_gw_err": 0.01363841701, "dlam_X": -0.2690877748, "dlam_X_err": 0.02119430415, "dlam_X_LL": -0.3784976496, "dlam_X_LH": 0.1184479721, "dlam_X_HH": -0.009038097379, "dlam_Y": 0.1020789655, "dlam_Y_err": 0.08935780103, "dlam_Y_LL": -0.06217410064, "dlam_Y_LH": 0.1979886523, "dlam_Y_HH": -0.03373558623, "dlam_Sigma_res": 1.325550123, "dlam_Sigma_res_err": 0.02564694029, "dlam_mu_res": -1.513649427, "delta_mu_res_meV": -38.58638844, "dlam_Sigma_net_res": -0.1826869134, "dlam_Sigma_net_res_err": 0.00117097558, "Z2_cross_res": 0.7946716288, "E2_cross_k0_meV": -38.66348063, "dlam_tot_XY_SigNet": -0.3496957227, "dlam_tot_err": 0.09184435921},
+      "vertex_avg": {"dlam_X": -0.2606043473, "dlam_X_LL": -0.3635441089, "dlam_X_LH": 0.1131814164, "dlam_X_HH": -0.01024165473, "dlam_Y": 0.1227855895, "dlam_Y_LL": -0.06649785637, "dlam_Y_LH": 0.1952695666, "dlam_Y_HH": -0.005986120746, "dlam_Sigma_res": 1.327920845, "dlam_mu_res": -1.515421424, "dlam_Sigma_net_res": -0.1824126137, "sigma_res_regime": "antiadiabatic_valid", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -0.3202313715, "dT_lin_K": -34.74098616}
+    },
+    {
+      "n_cm3": 1e+18, "T_K": 1, "method": "G0W0",
+      "EF_meV": 1.736404792, "mu_eff_meV": 1.733475317, "Sig_re_kF0_meV": -242.9613504,
+      "lambda": 3.256432837, "lambda_min": -4.311844979, "Z_kF": 2.452530754, "gap_node_meV": 20.56091005,
+      "dlam_dT_per_K": 0, "scf_iters": 1, "scf_res": 0, "n_FS_cross": 0, "Nk": 80, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+18, "T_K": 1, "method": "scGW",
+      "EF_meV": 1.736404792, "mu_eff_meV": -188.5126781, "Sig_re_kF0_meV": -190.2461534,
+      "lambda": 0.6878568703, "lambda_min": -1.434581863, "Z_kF": 1.871040107, "gap_node_meV": 28.04008006,
+      "dlam_dT_per_K": -0.06777268914, "scf_iters": 21, "scf_res": 8.729036212e-05, "n_FS_cross": 1, "Nk": 80, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 0.9966240164, "norm_err": 0.004255959952, "lam_gw_mc": 0.6745352576, "lam_gw_err": 0.01070554443, "dlam_X": -0.2998164579, "dlam_X_err": 0.01550061289, "dlam_X_LL": -0.4089182865, "dlam_X_LH": 0.1115091657, "dlam_X_HH": -0.002407337091, "dlam_Y": 0.1045632596, "dlam_Y_err": 0.05420190306, "dlam_Y_LL": -0.05178456618, "dlam_Y_LH": 0.1614235558, "dlam_Y_HH": -0.00507572999, "dlam_Sigma_res": 1.164058923, "dlam_Sigma_res_err": 0.04109173059, "dlam_mu_res": -1.372928302, "delta_mu_res_meV": -39.97255007, "dlam_Sigma_net_res": -0.2240945911, "dlam_Sigma_net_res_err": 0.001296823271, "Z2_cross_res": 0.8197994305, "E2_cross_k0_meV": -39.86333129, "dlam_tot_XY_SigNet": -0.4193477894, "dlam_tot_err": 0.05638968918},
+      "vertex_seed2": {"norm_mc": 1.002281702, "norm_err": 0.004267410531, "lam_gw_mc": 0.6823197264, "lam_gw_err": 0.01079683339, "dlam_X": -0.2828793217, "dlam_X_err": 0.01724841054, "dlam_X_LL": -0.4005626231, "dlam_X_LH": 0.1247084862, "dlam_X_HH": -0.007025184789, "dlam_Y": 0.2186985611, "dlam_Y_err": 0.07437210188, "dlam_Y_LL": -0.04724374343, "dlam_Y_LH": 0.2903311747, "dlam_Y_HH": -0.02438887015, "dlam_Sigma_res": 1.052248264, "dlam_Sigma_res_err": 0.04061340455, "dlam_mu_res": -1.369925789, "delta_mu_res_meV": -39.88513249, "dlam_Sigma_net_res": -0.2232302391, "dlam_Sigma_net_res_err": 0.001293158049, "Z2_cross_res": 0.8153936457, "E2_cross_k0_meV": -39.79511503, "dlam_tot_XY_SigNet": -0.2874109997, "dlam_tot_err": 0.07635698699},
+      "vertex_avg": {"dlam_X": -0.2913478898, "dlam_X_LL": -0.4047404548, "dlam_X_LH": 0.1181088259, "dlam_X_HH": -0.00471626094, "dlam_Y": 0.1616309104, "dlam_Y_LL": -0.0495141548, "dlam_Y_LH": 0.2258773652, "dlam_Y_HH": -0.01473230007, "dlam_Sigma_res": 1.108153594, "dlam_mu_res": -1.371427045, "dlam_Sigma_net_res": -0.2236624151, "sigma_res_regime": "antiadiabatic_valid", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -0.3533793945, "dT_lin_K": -5.214185818}
+    },
+    {
+      "n_cm3": 6.3e+18, "T_K": 1, "method": "G0W0",
+      "EF_meV": 5.923040135, "mu_eff_meV": 5.922396883, "Sig_re_kF0_meV": -247.6287875,
+      "lambda": 3.39239604, "lambda_min": -4.565788171, "Z_kF": 2.354856829, "gap_node_meV": 29.1149953,
+      "dlam_dT_per_K": 0, "scf_iters": 1, "scf_res": 0, "n_FS_cross": 0, "Nk": 72, "Nw": 50
+    },
+    {
+      "n_cm3": 6.3e+18, "T_K": 1, "method": "GW0",
+      "EF_meV": 5.923040135, "mu_eff_meV": -193.6578806, "Sig_re_kF0_meV": -199.5802775,
+      "lambda": 0.8663041038, "lambda_min": -1.553690883, "Z_kF": 1.789817172, "gap_node_meV": 37.41264686,
+      "dlam_dT_per_K": 0, "scf_iters": 22, "scf_res": 6.651833116e-05, "n_FS_cross": 1, "Nk": 72, "Nw": 50
+    },
+    {
+      "n_cm3": 6.3e+18, "T_K": 1, "method": "scGW",
+      "EF_meV": 5.923040135, "mu_eff_meV": -190.5442612, "Sig_re_kF0_meV": -196.4666581,
+      "lambda": 0.8413269202, "lambda_min": -1.58660607, "Z_kF": 1.852153246, "gap_node_meV": 29.32367606,
+      "dlam_dT_per_K": -0.1723742828, "scf_iters": 27, "scf_res": 8.505203979e-05, "n_FS_cross": 1, "Nk": 72, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 0.9956612662, "norm_err": 0.003375809087, "lam_gw_mc": 0.8240677944, "lam_gw_err": 0.009290800112, "dlam_X": -0.4370207535, "dlam_X_err": 0.02238754087, "dlam_X_LL": -0.6029765993, "dlam_X_LH": 0.1774831396, "dlam_X_HH": -0.01152729379, "dlam_Y": 0.2145144126, "dlam_Y_err": 0.09667061898, "dlam_Y_LL": -0.05326977688, "dlam_Y_LH": 0.3766652927, "dlam_Y_HH": -0.1088811033, "dlam_Sigma_res": 5.122846181, "dlam_Sigma_res_err": 0.04585892237, "dlam_mu_res": -5.532695048, "delta_mu_res_meV": -41.53166006, "dlam_Sigma_net_res": -0.3280388278, "dlam_Sigma_net_res_err": 0.001637480226, "Z2_cross_res": 0.8364527459, "E2_cross_k0_meV": -40.67423295, "dlam_tot_XY_SigNet": -0.5505451687, "dlam_tot_err": 0.09924259117},
+      "vertex_seed2": {"norm_mc": 0.9961781528, "norm_err": 0.003405114822, "lam_gw_mc": 0.8296077445, "lam_gw_err": 0.00924506533, "dlam_X": -0.4321660492, "dlam_X_err": 0.0155726493, "dlam_X_LL": -0.5920748607, "dlam_X_LH": 0.1691372843, "dlam_X_HH": -0.009228472825, "dlam_Y": 0.2883616466, "dlam_Y_err": 0.07997994882, "dlam_Y_LL": -0.0502355034, "dlam_Y_LH": 0.3699003456, "dlam_Y_HH": -0.03130319568, "dlam_Sigma_res": 5.146540388, "dlam_Sigma_res_err": 0.04599034443, "dlam_mu_res": -5.526821759, "delta_mu_res_meV": -41.48757169, "dlam_Sigma_net_res": -0.3260230327, "dlam_Sigma_net_res_err": 0.00163494913, "Z2_cross_res": 0.8360300457, "E2_cross_k0_meV": -40.65931828, "dlam_tot_XY_SigNet": -0.4698274354, "dlam_tot_err": 0.08149829863},
+      "vertex_avg": {"dlam_X": -0.4345934014, "dlam_X_LL": -0.59752573, "dlam_X_LH": 0.173310212, "dlam_X_HH": -0.01037788331, "dlam_Y": 0.2514380296, "dlam_Y_LL": -0.05175264014, "dlam_Y_LH": 0.3732828192, "dlam_Y_HH": -0.07009214947, "dlam_Sigma_res": 5.134693285, "dlam_mu_res": -5.529758404, "dlam_Sigma_net_res": -0.3270309303, "sigma_res_regime": "particle_sector_approx", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -0.5101863021, "dT_lin_K": -2.95975881}
+    },
+    {
+      "n_cm3": 6.3e+18, "T_K": 3.5, "method": "scGW",
+      "EF_meV": 5.923040135, "mu_eff_meV": -190.9097984, "Sig_re_kF0_meV": -196.8222469,
+      "lambda": 0.699145267, "lambda_min": -1.487764116, "Z_kF": 1.850006811, "gap_node_meV": 35.68886867,
+      "dlam_dT_per_K": -0.02225177204, "scf_iters": 27, "scf_res": 8.030433417e-05, "n_FS_cross": 1, "Nk": 72, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 1.003608608, "norm_err": 0.003233032671, "lam_gw_mc": 0.69613906, "lam_gw_err": 0.008440183475, "dlam_X": -0.3247785051, "dlam_X_err": 0.01644961777, "dlam_X_LL": -0.468255, "dlam_X_LH": 0.1552089553, "dlam_X_HH": -0.01173246036, "dlam_Y": 0.2145975028, "dlam_Y_err": 0.04628221227, "dlam_Y_LL": -0.05590258839, "dlam_Y_LH": 0.284126259, "dlam_Y_HH": -0.01362616782, "dlam_Sigma_res": 0.2162202282, "dlam_Sigma_res_err": 0.02009243565, "dlam_mu_res": -0.4600254398, "delta_mu_res_meV": -41.64665121, "dlam_Sigma_net_res": -0.2351438564, "dlam_Sigma_net_res_err": 0.001235890629, "Z2_cross_res": 0.8343202694, "E2_cross_k0_meV": -40.62357028, "dlam_tot_XY_SigNet": -0.3453248587, "dlam_tot_err": 0.04913410754},
+      "vertex_seed2": {"norm_mc": 1.003939333, "norm_err": 0.00323664384, "lam_gw_mc": 0.6907786021, "lam_gw_err": 0.008401633767, "dlam_X": -0.3141133622, "dlam_X_err": 0.02166124219, "dlam_X_LL": -0.4507943156, "dlam_X_LH": 0.1513172091, "dlam_X_HH": -0.01463625572, "dlam_Y": 0.2688806373, "dlam_Y_err": 0.04517279111, "dlam_Y_LL": -0.06296363854, "dlam_Y_LH": 0.370830159, "dlam_Y_HH": -0.03898588326, "dlam_Sigma_res": 0.2470223263, "dlam_Sigma_res_err": 0.01983752718, "dlam_mu_res": -0.4599460044, "delta_mu_res_meV": -41.63945982, "dlam_Sigma_net_res": -0.236324128, "dlam_Sigma_net_res_err": 0.001234583451, "Z2_cross_res": 0.8409065347, "E2_cross_k0_meV": -40.87803024, "dlam_tot_XY_SigNet": -0.281556853, "dlam_tot_err": 0.05011301892},
+      "vertex_avg": {"dlam_X": -0.3194459337, "dlam_X_LL": -0.4595246578, "dlam_X_LH": 0.1532630822, "dlam_X_HH": -0.01318435804, "dlam_Y": 0.24173907, "dlam_Y_LL": -0.05943311347, "dlam_Y_LH": 0.327478209, "dlam_Y_HH": -0.02630602554, "dlam_Sigma_res": 0.2316212772, "dlam_mu_res": -0.4599857221, "dlam_Sigma_net_res": -0.2357339922, "sigma_res_regime": "particle_sector_approx", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -0.3134408558, "dT_lin_K": -14.08610763}
+    },
+    {
+      "n_cm3": 1e+20, "T_K": 1, "method": "G0W0",
+      "EF_meV": 37.40970721, "mu_eff_meV": 37.69500791, "Sig_re_kF0_meV": -281.2261864,
+      "lambda": 2.685713178, "lambda_min": -3.995623986, "Z_kF": 2.083603738, "gap_node_meV": 52.19932317,
+      "dlam_dT_per_K": 0, "scf_iters": 1, "scf_res": 0, "n_FS_cross": 0, "Nk": 64, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+20, "T_K": 1, "method": "scGW",
+      "EF_meV": 37.40970721, "mu_eff_meV": -190.7471877, "Sig_re_kF0_meV": -228.4421956,
+      "lambda": 1.246841274, "lambda_min": -2.096720714, "Z_kF": 1.776960498, "gap_node_meV": 36.83806126,
+      "dlam_dT_per_K": -0.4862165341, "scf_iters": 39, "scf_res": 9.194252795e-05, "n_FS_cross": 1, "Nk": 64, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 1.001824436, "norm_err": 0.002544009234, "lam_gw_mc": 1.230174192, "lam_gw_err": 0.01016630843, "dlam_X": -1.110751702, "dlam_X_err": 0.1482057908, "dlam_X_LL": -1.444743983, "dlam_X_LH": 0.369677402, "dlam_X_HH": -0.03568512112, "dlam_Y": 0.4654356155, "dlam_Y_err": 0.05847113355, "dlam_Y_LL": -0.08341725454, "dlam_Y_LH": 0.5838071667, "dlam_Y_HH": -0.03495429668, "dlam_Sigma_res": 37.50567938, "dlam_Sigma_res_err": 0.2137899773, "dlam_mu_res": -38.14550989, "delta_mu_res_meV": -49.70103619, "dlam_Sigma_net_res": -0.7195248259, "dlam_Sigma_net_res_err": 0.003301871981, "Z2_cross_res": 0.900364649, "E2_cross_k0_meV": -43.87725512, "dlam_tot_XY_SigNet": -1.364840912, "dlam_tot_err": 0.1593572472},
+      "vertex_seed2": {"norm_mc": 1.002008898, "norm_err": 0.002549293045, "lam_gw_mc": 1.236228486, "lam_gw_err": 0.009982113268, "dlam_X": -0.937446991, "dlam_X_err": 0.03111832698, "dlam_X_LL": -1.238189103, "dlam_X_LH": 0.3380320939, "dlam_X_HH": -0.03728998143, "dlam_Y": 0.5639275352, "dlam_Y_err": 0.07387972666, "dlam_Y_LL": -0.0790935829, "dlam_Y_LH": 0.6975323762, "dlam_Y_HH": -0.05451125812, "dlam_Sigma_res": 37.53972775, "dlam_Sigma_res_err": 0.2134978996, "dlam_mu_res": -38.03254306, "delta_mu_res_meV": -49.55384801, "dlam_Sigma_net_res": -0.7225187535, "dlam_Sigma_net_res_err": 0.003308049823, "Z2_cross_res": 0.9064333035, "E2_cross_k0_meV": -44.13991343, "dlam_tot_XY_SigNet": -1.096038209, "dlam_tot_err": 0.08023407929},
+      "vertex_avg": {"dlam_X": -1.024099347, "dlam_X_LL": -1.341466543, "dlam_X_LH": 0.3538547479, "dlam_X_HH": -0.03648755128, "dlam_Y": 0.5146815753, "dlam_Y_LL": -0.08125541872, "dlam_Y_LH": 0.6406697715, "dlam_Y_HH": -0.0447327774, "dlam_Sigma_res": 37.52270356, "dlam_mu_res": -38.08902648, "dlam_Sigma_net_res": -0.7210217897, "sigma_res_regime": "particle_sector_approx", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -1.230439561, "dT_lin_K": -2.530641133}
+    },
+    {
+      "n_cm3": 1e+21, "T_K": 1, "method": "scGW",
+      "EF_meV": 173.6404792, "mu_eff_meV": -148.2670392, "Sig_re_kF0_meV": -324.4700043,
+      "lambda": 1.701004519, "lambda_min": -2.568305393, "Z_kF": 1.611174679, "gap_node_meV": 91.38745455,
+      "dlam_dT_per_K": 0, "scf_iters": 39, "scf_res": 9.706720484e-05, "n_FS_cross": 1, "Nk": 80, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 1.000145009, "norm_err": 0.00259459927, "lam_gw_mc": 1.712271046, "lam_gw_err": 0.01229336347, "dlam_X": -1.748945427, "dlam_X_err": 0.08254571017, "dlam_X_LL": -2.173430261, "dlam_X_LH": 0.4705485498, "dlam_X_HH": -0.04606371597, "dlam_Y": 0.4947274315, "dlam_Y_err": 0.08857069055, "dlam_Y_LL": -0.06715898358, "dlam_Y_LH": 0.5703005153, "dlam_Y_HH": -0.008414100187, "dlam_Sigma_res": 109.8815838, "dlam_Sigma_res_err": 0.6670934982, "dlam_mu_res": -112.3536967, "delta_mu_res_meV": -83.4643298, "dlam_Sigma_net_res": -2.843421022, "dlam_Sigma_net_res_err": 0.01479645996, "Z2_cross_res": 1.102301485, "E2_cross_k0_meV": -53.63903306, "dlam_tot_XY_SigNet": -4.097639018, "dlam_tot_err": 0.1219733443},
+      "vertex_seed2": {"norm_mc": 1.001445008, "norm_err": 0.002597435963, "lam_gw_mc": 1.739172436, "lam_gw_err": 0.01233724718, "dlam_X": -1.744989472, "dlam_X_err": 0.1127673425, "dlam_X_LL": -2.204202642, "dlam_X_LH": 0.450620028, "dlam_X_HH": 0.008593142845, "dlam_Y": 0.381175689, "dlam_Y_err": 0.08707100122, "dlam_Y_LL": -0.09052346462, "dlam_Y_LH": 0.5096072642, "dlam_Y_HH": -0.03790811058, "dlam_Sigma_res": 110.0073008, "dlam_Sigma_res_err": 0.6599753541, "dlam_mu_res": -112.3837808, "delta_mu_res_meV": -83.4866784, "dlam_Sigma_net_res": -2.87421193, "dlam_Sigma_net_res_err": 0.01487593724, "Z2_cross_res": 1.098981997, "E2_cross_k0_meV": -53.56454364, "dlam_tot_XY_SigNet": -4.238025712, "dlam_tot_err": 0.143244987},
+      "vertex_avg": {"dlam_X": -1.746967449, "dlam_X_LL": -2.188816452, "dlam_X_LH": 0.4605842889, "dlam_X_HH": -0.01873528656, "dlam_Y": 0.4379515603, "dlam_Y_LL": -0.0788412241, "dlam_Y_LH": 0.5399538897, "dlam_Y_HH": -0.02316110538, "dlam_Sigma_res": 109.9444423, "dlam_mu_res": -112.3687387, "dlam_Sigma_net_res": -2.858816476, "sigma_res_regime": "particle_sector_approx", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -4.167832365, "dT_lin_K": 0}
+    },
+    {
+      "n_cm3": 1e+22, "T_K": 1, "method": "scGW",
+      "EF_meV": 805.9677095, "mu_eff_meV": 248.8863558, "Sig_re_kF0_meV": -570.9361252,
+      "lambda": 3.154757122, "lambda_min": -4.063913402, "Z_kF": 1.52318994, "gap_node_meV": 48.41920853,
+      "dlam_dT_per_K": 0, "scf_iters": 40, "scf_res": 0.0004233786582, "n_FS_cross": 1, "Nk": 80, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+17, "T_K": 1, "method": "G0W0_nophonon",
+      "EF_meV": 0.3740970721, "mu_eff_meV": 0.3564388221, "Sig_re_kF0_meV": -27.21194842,
+      "lambda": 7.295551521, "lambda_min": -18.7829331, "Z_kF": 6.921441406, "gap_node_meV": 1.458254316,
+      "dlam_dT_per_K": 0, "scf_iters": 1, "scf_res": 0, "n_FS_cross": 0, "Nk": 80, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+17, "T_K": 1, "method": "scGW_nophonon",
+      "EF_meV": 0.3740970721, "mu_eff_meV": -10.48288513, "Sig_re_kF0_meV": -10.83932395,
+      "lambda": 0.262498892, "lambda_min": -5.296679567, "Z_kF": 1.886922896, "gap_node_meV": 0.5254444043,
+      "dlam_dT_per_K": 0, "scf_iters": 40, "scf_res": 0.00852236039, "n_FS_cross": 1, "Nk": 80, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 0.9997384073, "norm_err": 0.001335376099, "lam_gw_mc": 0.2559249116, "lam_gw_err": 0.008264258865, "dlam_X": -0.728324358, "dlam_X_err": 0.4188044551, "dlam_X_LL": -1.447591375, "dlam_X_LH": 1.436586267, "dlam_X_HH": -0.7173192498, "dlam_Y": -0.5784929445, "dlam_Y_err": 0.3844053814, "dlam_Y_LL": -1.485814669, "dlam_Y_LH": 1.582468729, "dlam_Y_HH": -0.6751470045, "dlam_Sigma_res": 0, "dlam_Sigma_res_err": 0, "dlam_mu_res": 0, "delta_mu_res_meV": 0, "dlam_Sigma_net_res": 0, "dlam_Sigma_net_res_err": 0, "Z2_cross_res": 0, "E2_cross_k0_meV": 0, "dlam_tot_XY_SigNet": -1.306817302, "dlam_tot_err": 0.5684757416},
+      "vertex_seed2": {"norm_mc": 0.9998339643, "norm_err": 0.00134004056, "lam_gw_mc": 0.2710718599, "lam_gw_err": 0.008274916003, "dlam_X": -0.7773600882, "dlam_X_err": 0.2275681961, "dlam_X_LL": -1.688222327, "dlam_X_LH": 1.624861391, "dlam_X_HH": -0.7139991524, "dlam_Y": -0.3429976383, "dlam_Y_err": 0.4216571541, "dlam_Y_LL": -1.624431864, "dlam_Y_LH": 2.009866128, "dlam_Y_HH": -0.7284319025, "dlam_Sigma_res": 0, "dlam_Sigma_res_err": 0, "dlam_mu_res": 0, "delta_mu_res_meV": 0, "dlam_Sigma_net_res": 0, "dlam_Sigma_net_res_err": 0, "Z2_cross_res": 0, "E2_cross_k0_meV": 0, "dlam_tot_XY_SigNet": -1.120357727, "dlam_tot_err": 0.4791472002},
+      "vertex_avg": {"dlam_X": -0.7528422231, "dlam_X_LL": -1.567906851, "dlam_X_LH": 1.530723829, "dlam_X_HH": -0.7156592011, "dlam_Y": -0.4607452914, "dlam_Y_LL": -1.555123267, "dlam_Y_LH": 1.796167429, "dlam_Y_HH": -0.7017894535, "dlam_Sigma_res": 0, "dlam_mu_res": 0, "dlam_Sigma_net_res": 0, "sigma_res_regime": "antiadiabatic_valid", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -1.213587515, "dT_lin_K": 0}
+    },
+    {
+      "n_cm3": 1e+17, "T_K": 1, "method": "G0V",
+      "EF_meV": 0.3740970721, "mu_eff_meV": 0.3564388221, "Sig_re_kF0_meV": -241.5026043,
+      "lambda": 2.761916089, "lambda_min": -3.796213113, "Z_kF": 2.512053887, "gap_node_meV": 15.74705957,
+      "dlam_dT_per_K": 0, "scf_iters": 1, "scf_res": 0, "n_FS_cross": 0, "Nk": 80, "Nw": 50
+    },
+    {
+      "n_cm3": 1e+17, "T_K": 1, "method": "GV",
+      "EF_meV": 0.3740970721, "mu_eff_meV": -185.8051737, "Sig_re_kF0_meV": -186.1616125,
+      "lambda": 0.6260163303, "lambda_min": -1.421920135, "Z_kF": 1.893873342, "gap_node_meV": 26.45726899,
+      "dlam_dT_per_K": -0.01747319059, "scf_iters": 22, "scf_res": 6.469584331e-05, "n_FS_cross": 1, "Nk": 80, "Nw": 50,
+      "vertex_seed1": {"norm_mc": 1.000374473, "norm_err": 0.004581043272, "lam_gw_mc": 0.6183627617, "lam_gw_err": 0.01363286674, "dlam_X": -0.237301769, "dlam_X_err": 0.01178872068, "dlam_X_LL": -0.343368166, "dlam_X_LH": 0.1097074847, "dlam_X_HH": -0.003641087622, "dlam_Y": 0.4869446581, "dlam_Y_err": 0.324100606, "dlam_Y_LL": -0.0592034378, "dlam_Y_LH": 0.5375652189, "dlam_Y_HH": 0.008582877018, "dlam_Sigma_res": 1.44440253, "dlam_Sigma_res_err": 0.04374325076, "dlam_mu_res": -1.609554857, "delta_mu_res_meV": -38.83282733, "dlam_Sigma_net_res": -0.1860667476, "dlam_Sigma_net_res_err": 0.001204723365, "Z2_cross_res": 0.7915401462, "E2_cross_k0_meV": -38.55727774, "dlam_tot_XY_SigNet": 0.06357614153, "dlam_tot_err": 0.3243171721},
+      "vertex_seed2": {"norm_mc": 0.9995705267, "norm_err": 0.004542140366, "lam_gw_mc": 0.6228462431, "lam_gw_err": 0.0150665173, "dlam_X": -0.2150161114, "dlam_X_err": 0.0180258921, "dlam_X_LL": -0.3459992655, "dlam_X_LH": 0.1398680533, "dlam_X_HH": -0.008884899203, "dlam_Y": 0.1771275502, "dlam_Y_err": 0.05473477039, "dlam_Y_LL": -0.0570067526, "dlam_Y_LH": 0.2114639891, "dlam_Y_HH": 0.02267031371, "dlam_Sigma_res": 1.382972468, "dlam_Sigma_res_err": 0.04442844716, "dlam_mu_res": -1.607628398, "delta_mu_res_meV": -38.78634874, "dlam_Sigma_net_res": -0.1851983731, "dlam_Sigma_net_res_err": 0.001199164546, "Z2_cross_res": 0.8008565351, "E2_cross_k0_meV": -38.95308101, "dlam_tot_XY_SigNet": -0.2230869343, "dlam_tot_err": 0.05763910019},
+      "vertex_avg": {"dlam_X": -0.2261589402, "dlam_X_LL": -0.3446837158, "dlam_X_LH": 0.124787769, "dlam_X_HH": -0.006262993413, "dlam_Y": 0.3320361042, "dlam_Y_LL": -0.0581050952, "dlam_Y_LH": 0.374514604, "dlam_Y_HH": 0.01562659536, "dlam_Sigma_res": 1.413687499, "dlam_mu_res": -1.608591627, "dlam_Sigma_net_res": -0.1856325604, "sigma_res_regime": "antiadiabatic_valid", "dlam_Pi_status": "open_heavy_tail_6D_MC", "dlam_tot_XY_SigNet": -0.07975539639, "dT_lin_K": -4.564443796}
+    }
+  ]
+}
