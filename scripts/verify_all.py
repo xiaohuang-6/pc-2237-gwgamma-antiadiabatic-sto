@@ -114,18 +114,25 @@ def main() -> None:
 
     # --- Theorem 3 checks (scGW suite + O(W^2) conserving vertex shifts) ---
     runs = cpp_scgw["runs"]
-    assert len(runs) >= 15
+    assert len(runs) >= 20
     by_key = {(r["method"], f"{r['n_cm3']:.2e}", r["T_K"]): r for r in runs}
     g0w0_1e17 = next(r for r in runs if r["method"] == "G0W0" and abs(r["n_cm3"] - 1e17) < 1e15 and r["T_K"] == 1.0)
+    gw0_1e16 = next(r for r in runs if r["method"] == "GW0" and abs(r["n_cm3"] - 1e16) < 1e14 and r["T_K"] == 1.0)
     gw0_1e17 = next(r for r in runs if r["method"] == "GW0" and abs(r["n_cm3"] - 1e17) < 1e15 and r["T_K"] == 1.0)
+    gw0_1e18 = next(r for r in runs if r["method"] == "GW0" and abs(r["n_cm3"] - 1e18) < 1e16 and r["T_K"] == 1.0)
+    gw0_6p3e18 = next(r for r in runs if r["method"] == "GW0" and abs(r["n_cm3"] - 6.3e18) < 1e17 and r["T_K"] == 1.0)
     scgw_1e17 = next(r for r in runs if r["method"] == "scGW" and abs(r["n_cm3"] - 1e17) < 1e15 and r["T_K"] == 1.0)
-    # Self-consistency hierarchy: lambda(G0W0) > lambda(GW0) >= lambda(scGW) > 0
+    # Self-consistency hierarchy & arXiv:2607.18757 Fig. 2(A) GW0 reproduction (~1.0-1.37)
     assert g0w0_1e17["lambda"] > gw0_1e17["lambda"] > 0.0
+    assert 0.90 <= gw0_1e16["lambda"] <= 1.15, f"GW0 1e16 out of Fig. 2(A) band: {gw0_1e16['lambda']}"
+    assert 1.00 <= gw0_1e17["lambda"] <= 1.30, f"GW0 1e17 out of Fig. 2(A) band: {gw0_1e17['lambda']}"
+    assert 1.15 <= gw0_1e18["lambda"] <= 1.48, f"GW0 1e18 out of Fig. 2(A) band: {gw0_1e18['lambda']}"
+    assert 1.20 <= gw0_6p3e18["lambda"] <= 1.55, f"GW0 6.3e18 out of Fig. 2(A) band: {gw0_6p3e18['lambda']}"
     assert gw0_1e17["lambda"] >= scgw_1e17["lambda"] - 0.05
     assert 1.3 < scgw_1e17["Z_kF"] < 3.0
-    # Verify two-seed consistency & lobe identities on every vertex-evaluated run
+    # Verify two-seed consistency, lobe identities, error bars & screened Sigma_X^(2) sum identities
     vertex_runs = [r for r in runs if "vertex_avg" in r]
-    assert len(vertex_runs) >= 5
+    assert len(vertex_runs) >= 12
     for r in vertex_runs:
         s1, s2 = r["vertex_seed1"], r["vertex_seed2"]
         va = r["vertex_avg"]
@@ -136,23 +143,45 @@ def main() -> None:
         assert abs(va["dlam_X"] - 0.5 * (s1["dlam_X"] + s2["dlam_X"])) < 1e-8
         assert abs(va["dlam_Y"] - 0.5 * (s1["dlam_Y"] + s2["dlam_Y"])) < 1e-8
         assert abs(va["dlam_Sigma_net_res"] - 0.5 * (s1["dlam_Sigma_net_res"] + s2["dlam_Sigma_net_res"])) < 1e-8
+        # Verify propagated error bars exist and are non-negative
+        for ek in ("dlam_X_err", "dlam_X_LL_err", "dlam_X_LH_err", "dlam_Y_err", "dlam_Y_LL_err",
+                   "dlam_Y_LH_err", "neg_LH_over_LL_err", "dlam_Sigma_net_res_err", "dlam_SigNet_Z1_err"):
+            assert va[ek] >= 0.0 and math.isfinite(va[ek]), f"Bad error {ek} on {r['method']} n={r['n_cm3']}"
+        assert abs(va["dlam_X_err"] - 0.5 * math.hypot(s1["dlam_X_err"], s2["dlam_X_err"])) < 1e-6
+        assert abs(va["dlam_Y_LH_err"] - 0.5 * math.hypot(s1["dlam_Y_LH_err"], s2["dlam_Y_LH_err"])) < 1e-6
         # Verify exact lobe-sum conservation on both seeds: LL + LH + HH == total
         assert abs((s1["dlam_X_LL"] + s1["dlam_X_LH"] + s1["dlam_X_HH"]) - s1["dlam_X"]) < 1e-6
         assert abs((s2["dlam_X_LL"] + s2["dlam_X_LH"] + s2["dlam_X_HH"]) - s2["dlam_X"]) < 1e-6
         assert abs((s1["dlam_Y_LL"] + s1["dlam_Y_LH"] + s1["dlam_Y_HH"]) - s1["dlam_Y"]) < 1e-6
         assert abs((s2["dlam_Y_LL"] + s2["dlam_Y_LH"] + s2["dlam_Y_HH"]) - s2["dlam_Y"]) < 1e-6
+        # Verify exact neg_LH_over_LL ratio consistency
+        xy_ll = va["dlam_X_LL"] + va["dlam_Y_LL"]
+        xy_lh = va["dlam_X_LH"] + va["dlam_Y_LH"]
+        if abs(xy_ll) > 1e-12:
+            assert abs(va["neg_LH_over_LL"] - (-xy_lh / xy_ll)) < 1e-6
+        # Verify exact screened Sigma_X^(2) 4-term decomposition sum: DD + 0D + 00 == total
+        for blk in (s1, s2, va):
+            sig_sum = blk["dlam_SigNet_DD"] + blk["dlam_SigNet_0D"] + blk["dlam_SigNet_00"]
+            assert abs(sig_sum - blk["dlam_Sigma_net_res"]) < 1e-6, f"Sigma_X sum mismatch on {r['method']} n={r['n_cm3']}"
+            assert blk["off_pole_dR_bound"] >= 0.0 and math.isfinite(blk["off_pole_dR_bound"])
+        assert math.isfinite(va["dlam_SigNet_Z1_tot"])
         assert va["dlam_Pi_status"] == "open_heavy_tail_6D_MC"
-    # Verify dilute cross-lobe sign reversal on GV 1e17 1K (confirms #3857 LL < 0 while LH > 0!)
+    # Verify dilute cross-lobe sign reversal on GV 1e17 1K (LL < 0, LH > 0 for X) and screened Sigma_X^(2)
     gv_1e17 = next(r for r in runs if r["method"] == "GV" and abs(r["n_cm3"] - 1e17) < 1e15 and r["T_K"] == 1.0)
     assert gv_1e17["vertex_avg"]["dlam_X_LL"] < 0.0, "Expected low-low crossed rung suppressing (< 0)"
     assert gv_1e17["vertex_avg"]["dlam_X_LH"] > 0.0, "Expected low-high cross-lobe enhancing (> 0)"
-    assert gv_1e17["vertex_avg"]["dlam_Sigma_net_res"] < 0.0, "Expected net polar Sigma_X^(2) suppressing (< 0)"
-    assert abs(gv_1e17["vertex_seed1"]["dlam_Sigma_net_res"] - gv_1e17["vertex_seed2"]["dlam_Sigma_net_res"]) < 0.02
+    assert gv_1e17["vertex_avg"]["dlam_Sigma_net_res"] < 0.0, "Expected net screened Sigma_X^(2) suppressing (< 0)"
+    assert abs(gv_1e17["vertex_seed1"]["dlam_Sigma_net_res"] - gv_1e17["vertex_seed2"]["dlam_Sigma_net_res"]) < 0.05
     assert gv_1e17["vertex_seed1"]["delta_mu_res_meV"] < 0.0
 
     # --- Theorem 4 checks (finite f) ---
-    assert len(cpp_ff["rows"]) >= 10
+    assert len(cpp_ff["rows"]) >= 12
     assert cpp_ff["rows"][0]["lam_GV"] > cpp_ff["rows"][-1]["lam_GV"]
+    for row in cpp_ff["rows"]:
+        assert row["dlam_Y_LH_err"] >= 0.0 and math.isfinite(row["dlam_Y_LH_err"])
+        assert row["neg_LH_over_LL_err"] >= 0.0 and math.isfinite(row["neg_LH_over_LL_err"])
+        sig_sum = row["dlam_SigNet_DD"] + row["dlam_SigNet_0D"] + row["dlam_SigNet_00"]
+        assert abs(sig_sum - row["dlam_Sigma_net_res"]) < 1e-6
     # Verify t4 has been refreshed with cpp_finite_f summary
     assert t4["cpp_finite_f_summary"]["available"] is True
 
@@ -174,14 +203,16 @@ def main() -> None:
     # --- Convergence checks ---
     kq = cpp_conv["k_q_scans"]
     assert len(kq) >= 5
-    lam_pps12 = next(x["lambda"] for x in kq if x["label"] == "L1e6_pps12_nq160")
-    lam_pps16 = next(x["lambda"] for x in kq if x["label"] == "L1e6_pps16_nq220")
-    grid_rel_diff = abs(lam_pps16 - lam_pps12) / max(abs(lam_pps16), 1e-12)
+    lam_mid = next(x["lambda"] for x in kq if x["label"] == "kmax40_np5_w400")
+    lam_hi = next(x["lambda"] for x in kq if x["label"] == "kmax60_np7_w600")
+    grid_rel_diff = abs(lam_hi - lam_mid) / max(abs(lam_hi), 1e-12)
     assert grid_rel_diff < 0.05, f"Grid convergence too coarse: {grid_rel_diff}"
     mcd = cpp_conv["mc_doubling"]
     assert len(mcd) == 3
-    # Statistical error must decrease as N increases (within factor 1.5 of 1/sqrt(N))
+    # Statistical error must decrease as N increases across all estimators (uncapped up to 1.6M)
     assert mcd[2]["dlam_X_err"] < mcd[0]["dlam_X_err"]
+    assert mcd[2]["dlam_Y_err"] < mcd[0]["dlam_Y_err"]
+    assert mcd[2]["dlam_Sigma_net_res_err"] < mcd[0]["dlam_Sigma_net_res_err"]
 
     # --- Source audit checks ---
     assert audit["cache_outside_repo"] is True

@@ -217,6 +217,12 @@ def main() -> None:
             "lam_GV_fSTO": rows[1]["lam_GV"],
             "lam_shift_f0_to_fSTO": rows[1]["lam_GV"] - rows[0]["lam_GV"],
             "lam_G0V_shift_f0_to_fSTO": rows[1]["lam_G0V"] - rows[0]["lam_G0V"],
+            "dlam_Y_LH_f0": rows[0].get("dlam_Y_LH"),
+            "dlam_Y_LH_f0_err": rows[0].get("dlam_Y_LH_err"),
+            "dlam_Y_LH_f080": rows[-1].get("dlam_Y_LH"),
+            "dlam_Y_LH_f080_err": rows[-1].get("dlam_Y_LH_err"),
+            "n_mc_per_seed": cpp_data.get("n_mc_per_seed"),
+            "n_seeds": cpp_data.get("n_seeds"),
             "n_rows": len(rows),
         }
 

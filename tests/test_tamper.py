@@ -1,4 +1,4 @@
-"""43 independent tamper and negative-control tests for PC-2237.
+"""52 independent tamper and negative-control tests for PC-2237.
 
 Verifies that:
   - Python optimization (-O, -OO, PYTHONOPTIMIZE=1, PYTHONOPTIMIZE=2) exits literally 2.
@@ -138,14 +138,36 @@ def main() -> None:
 
     # 32-36: Convergence & source audit tampers
     tamper_data("T32_conv_grid_bad", "cpp_convergence_freq.json", lambda d: [
-        r.__setitem__("lambda", r["lambda"] * 1.5) for r in d["k_q_scans"] if r["label"] == "L1e6_pps16_nq220"
+        r.__setitem__("lambda", r["lambda"] * 1.5) for r in d["k_q_scans"] if r["label"] == "kmax60_np7_w600"
     ])
     tamper_data("T33_conv_mc_err_growing", "cpp_convergence_freq.json", lambda d: d["mc_doubling"][2].__setitem__("dlam_X_err", 9.9))
+    tamper_data("T33b_conv_sig_err_growing", "cpp_convergence_freq.json", lambda d: d["mc_doubling"][2].__setitem__("dlam_Sigma_net_res_err", 9.9))
     tamper_data("T34_audit_pdf_missing", "source_audit.json", lambda d: d.__setitem__("pdf_count", 0))
     tamper_data("T35_audit_calc_false", "source_audit.json", lambda d: d.__setitem__("all_checked_by_calculation", False))
     tamper_data("T36_scgw_gw0_above_g0w0", "cpp_scgw_vertex_freq.json", lambda d: [
         r.__setitem__("lambda", 99.0) for r in d["runs"] if r["method"] == "GW0" and abs(r["n_cm3"] - 1e17) < 1e15
     ])
+    # iter101 targeted tampers (Points 1, 2, 3)
+    tamper_data("T39_gw0_1e17_below_fig2a", "cpp_scgw_vertex_freq.json", lambda d: [
+        r.__setitem__("lambda", 0.63) for r in d["runs"] if r["method"] == "GW0" and abs(r["n_cm3"] - 1e17) < 1e15
+    ])
+    tamper_data("T40_gw0_6p3e18_above_fig2a", "cpp_scgw_vertex_freq.json", lambda d: [
+        r.__setitem__("lambda", 1.85) for r in d["runs"] if r["method"] == "GW0" and abs(r["n_cm3"] - 6.3e18) < 1e17
+    ])
+    tamper_data("T41_sig_sum_corrupt", "cpp_scgw_vertex_freq.json", lambda d: [
+        r["vertex_avg"].__setitem__("dlam_SigNet_00", r["vertex_avg"]["dlam_SigNet_00"] + 0.5) for r in d["runs"] if "vertex_avg" in r
+    ][:1])
+    tamper_data("T42_neg_lh_over_ll_corrupt", "cpp_scgw_vertex_freq.json", lambda d: [
+        r["vertex_avg"].__setitem__("neg_LH_over_LL", r["vertex_avg"]["neg_LH_over_LL"] + 0.25) for r in d["runs"] if "vertex_avg" in r
+    ][:1])
+    tamper_data("T43_off_pole_dR_negative", "cpp_scgw_vertex_freq.json", lambda d: [
+        r["vertex_avg"].__setitem__("off_pole_dR_bound", -0.1) for r in d["runs"] if "vertex_avg" in r
+    ][:1])
+    tamper_data("T44_y_lh_err_negative", "cpp_scgw_vertex_freq.json", lambda d: [
+        r["vertex_avg"].__setitem__("dlam_Y_LH_err", -0.05) for r in d["runs"] if "vertex_avg" in r
+    ][:1])
+    tamper_data("T45_ff_y_lh_err_negative", "cpp_finite_f_freq.json", lambda d: d["rows"][0].__setitem__("dlam_Y_LH_err", -0.01))
+    tamper_data("T46_ff_sig_sum_corrupt", "cpp_finite_f_freq.json", lambda d: d["rows"][0].__setitem__("dlam_SigNet_00", d["rows"][0]["dlam_SigNet_00"] + 1.0))
 
     # 37: Forbidden PDF inside repo rejected by manifest builder
     def _forbidden_pdf(td: Path) -> subprocess.CompletedProcess[str]:

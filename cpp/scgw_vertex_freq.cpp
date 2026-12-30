@@ -151,20 +151,22 @@ struct KGrid {
 
 KGrid make_k_cells(double kF, double kLO3, double k_max, int n_per) {
     std::vector<double> pts = {
-        0.0, 0.4 * kF, 0.85 * kF, kF, 1.15 * kF, 2.0 * kF, 4.0 * kF,
-        0.25 * kLO3, 0.7 * kLO3, kLO3, 2.5 * kLO3, k_max
+        0.0, 0.4 * kF, 0.8 * kF, 0.95 * kF, 0.99 * kF, 0.998 * kF, 0.9995 * kF, kF,
+        1.0005 * kF, 1.002 * kF, 1.01 * kF, 1.05 * kF, 1.2 * kF, 2.0 * kF, 4.0 * kF,
+        0.25 * kLO3, 0.7 * kLO3, kLO3, 2.5 * kLO3, 8.0 * kLO3, k_max
     };
     std::sort(pts.begin(), pts.end());
     std::vector<double> up{0.0};
     for (double x : pts) {
-        if (x > up.back() * 1.05 + 1e-12) up.push_back(x);
+        if (x > up.back() * 1.0001 + 1e-12) up.push_back(x);
     }
     KGrid g;
     g.edges.push_back(0.0);
     for (size_t s = 0; s + 1 < up.size(); ++s) {
         double a = up[s], b = up[s + 1];
-        for (int i = 1; i <= n_per; ++i) {
-            double t = static_cast<double>(i) / static_cast<double>(n_per);
+        int np = (a > 0.94 * kF && b < 1.06 * kF) ? std::max(3, n_per / 2) : n_per;
+        for (int i = 1; i <= np; ++i) {
+            double t = static_cast<double>(i) / static_cast<double>(np);
             double x = (a == 0.0) ? (b * t) : (a * std::pow(b / a, t));
             g.edges.push_back(x);
         }
@@ -364,11 +366,13 @@ struct SolveCfg {
     double n_cm3 = 1e17;
     double T_K = 1.0;
     std::string method = "scGW"; // G0W0, GW0, scGW, G0V, GV, G0W0_nophonon, scGW_nophonon
-    int n_per_k = 8;
-    int n_ex_w = 10;
-    int n_seg_w = 10;
-    int n_gl_w = 4;
-    int max_scf = 40;
+    int n_per_k = 5;
+    int n_ex_w = 12;
+    int n_seg_w = 18;
+    int n_gl_w = 5;
+    double kmax_lo = 40.0;
+    double wmax_ev = 400.0;
+    int max_scf = 45;
     int lanczos_steps = 36;
     double f_override = -1.0;
 };
@@ -501,8 +505,8 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
     const double T_au = cfg.T_K * kKbMeVPerK / kHaToMeV;
     const double beta = 1.0 / T_au;
     const double kLO3 = std::sqrt(2.0 * kMStar * (kWLO_meV[2] / kHaToMeV));
-    const double k_max = std::max(12.0 * kLO3, 7.0 * kF);
-    const double w_max = std::max(30.0 / 27.211386, 10.0 * EF_au);
+    const double k_max = std::max(cfg.kmax_lo * kLO3, 8.0 * kF);
+    const double w_max = std::max(cfg.wmax_ev / 27.211386, 20.0 * EF_au);
 
     const bool use_pi = (cfg.method != "G0V" && cfg.method != "GV");
     const bool update_pi = (cfg.method == "scGW" || cfg.method == "scGW_nophonon");
@@ -535,7 +539,7 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
     ScreeningTable scr;
     scr.active = use_pi;
     if (use_pi) {
-        int nq = 28, nv = 18;
+        int nq = 36, nv = 24;
         double qmin = 1e-3 * std::max(kF, 1e-5);
         double qmax = 2.0 * k_max;
         scr.q.resize(nq); scr.log_q.resize(nq);
@@ -546,7 +550,7 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
         scr.v.resize(nv);
         scr.v[0] = 0.0;
         double vmin = 2.0 * kPi * T_au;
-        double vmax = w_max;
+        double vmax = 2.0 * w_max;
         for (int i = 1; i < nv; ++i) {
             scr.v[i] = vmin * std::pow(vmax / vmin, static_cast<double>(i - 1) / (nv - 2));
         }
@@ -579,7 +583,7 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
     // Build screened static+dynamic radial kernel helper if use_pi is true!
     // Precompute factorized frequency-interpolated matrices W_sym[v_idx](Nk, Nk) on nv_k=14 bosonic frequencies!
     auto [gl12_x, gl12_w] = gauss_legendre(10);
-    const int nvk = use_pi ? 14 : 1;
+    const int nvk = use_pi ? 18 : 1;
     std::vector<double> vk_grid(nvk, 0.0);
     if (use_pi) {
         vk_grid[0] = 0.0;
@@ -587,25 +591,76 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
         for (int i = 1; i < nvk; ++i)
             vk_grid[i] = vmin * std::pow((2.0 * w_max) / vmin, static_cast<double>(i - 1) / (nvk - 2));
     }
-    std::vector<std::vector<double>> L_scr_v(nvk); // symmetric L_sym(i, j) * R_scr_eff(i, j; v)
+    std::vector<std::vector<double>> L_scr_v(nvk);
+    std::vector<std::vector<double>> dL_scr_v(nvk); // L_scr_v - L_unscr_gl (exact R_scr - 1 radial avg!)
+    auto eval_radial_dR_avg = [&](double k, double p, double dk_cell, double v_abs) -> double {
+        if (!scr.active) return 0.0;
+        double a = std::abs(k - p);
+        double b = k + p;
+        if (a <= 1e-12 * std::max(b, 1.0)) {
+            double h = std::max(dk_cell, 1e-10);
+            double dR_lo = scr.eval_R(std::max(0.5 * h, 1e-6 * std::max(k, 1e-4)), v_abs, no_phonon, cfg.f_override) - 1.0;
+            double l1 = std::log(std::min(0.5 * h, b * 0.99));
+            double l2 = std::log(b);
+            double m2 = 0.5 * (l1 + l2), h2 = 0.5 * (l2 - l1);
+            double s2 = 0.0;
+            for (size_t i = 0; i < gl12_x.size(); ++i)
+                s2 += gl12_w[i] * (scr.eval_R(std::exp(m2 + h2 * gl12_x[i]), v_abs, no_phonon, cfg.f_override) - 1.0);
+            return (h2 * s2 + dR_lo) / (kPi * kEpsInf);
+        }
+        double q_lo = std::max(a, 1e-6 * std::max(b, 1e-4));
+        double l_lo = std::log(q_lo), l_hi = std::log(std::max(b, q_lo * 1.0001));
+        double mid = 0.5 * (l_lo + l_hi), half = 0.5 * (l_hi - l_lo);
+        double s = 0.0;
+        for (size_t i = 0; i < gl12_x.size(); ++i)
+            s += gl12_w[i] * (scr.eval_R(std::exp(mid + half * gl12_x[i]), v_abs, no_phonon, cfg.f_override) - 1.0);
+        return (half * s) / (kPi * kEpsInf);
+    };
     auto rebuild_L_scr = [&]() {
         if (!use_pi) return;
         for (int iv = 0; iv < nvk; ++iv) {
             L_scr_v[iv].assign(static_cast<size_t>(Nk) * Nk, 0.0);
+            dL_scr_v[iv].assign(static_cast<size_t>(Nk) * Nk, 0.0);
             double v = vk_grid[iv];
-            // Compute R_eff(i, j; v) = eval_radial_W_avg(..., F3=1) * (pi*eps_inf) / log_factor
             for (int i = 0; i < Nk; ++i) {
                 double ki = kg.k[i];
                 for (int j = i; j < Nk; ++j) {
                     double pj = kg.k[j];
                     double w_noF = eval_radial_W_avg(ki, pj, kg.wk[i], v, scr, true, -1.0, gl12_x, gl12_w);
+                    double dw_dR = eval_radial_dR_avg(ki, pj, kg.wk[i], v);
                     L_scr_v[iv][static_cast<size_t>(i) * Nk + j] = w_noF;
                     L_scr_v[iv][static_cast<size_t>(j) * Nk + i] = w_noF;
+                    dL_scr_v[iv][static_cast<size_t>(i) * Nk + j] = dw_dR;
+                    dL_scr_v[iv][static_cast<size_t>(j) * Nk + i] = dw_dR;
                 }
             }
         }
     };
     rebuild_L_scr();
+
+    // Analytic diagonal peak-subtraction corrections for narrow LO poles in F_3(w_a - w_b) - 1
+    auto C3 = three_mode_C(cfg.f_override);
+    std::array<double, 3> wlo_au{};
+    for (int j = 0; j < 3; ++j) wlo_au[j] = kWLO_meV[j] / kHaToMeV;
+    std::vector<double> err_sum(Nw, 0.0), err_diff(Nw, 0.0);
+    if (!no_phonon) {
+        double int_sum_D = 0.0;
+        for (int j = 0; j < 3; ++j) int_sum_D -= 0.5 * C3[j] * wlo_au[j];
+        for (int a = 0; a < Nw; ++a) {
+            double wa = wg.w[a];
+            double int_diff_D = 0.0;
+            for (int j = 0; j < 3; ++j) int_diff_D -= (C3[j] * wlo_au[j] / kPi) * std::atan(wa / wlo_au[j]);
+            double ss = 0.0, sd = 0.0;
+            for (int b = 0; b < Nw; ++b) {
+                double fm = eval_F3(std::abs(wa - wg.w[b]), false, cfg.f_override);
+                double fp = eval_F3(wa + wg.w[b], false, cfg.f_override);
+                ss += wg.ww[b] * ((fm - 1.0) + (fp - 1.0));
+                sd += wg.ww[b] * (fm - fp);
+            }
+            err_sum[a] = int_sum_D - ss;
+            err_diff[a] = int_diff_D - sd;
+        }
+    }
 
     // Precompute frequency matrices for G0V/GV and interpolation weights for screened case
     std::vector<double> F_avg(static_cast<size_t>(Nw) * Nw);
@@ -702,54 +757,61 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
         }
     };
 
-    // Normal-state self-energy evaluation (uses exact HF + dynamic factorized kernel!)
-    // Exact K_kp_scr[iv](i, j) = L_scr_v[iv](i, j) * (k[j] / k[i]) * wk[j]
+    // Normal-state self-energy evaluation (exact interacting n_k + LO peak subtraction!)
+    // Exact decomposition when use_pi==true:
+    //   W(q,v) - V_inf(q) = V_inf(q)*(F3(v) - 1) + V_inf(q)*F3(v)*(R_scr(q,v) - 1)
     auto compute_Sigma = [&](const std::vector<double>& Gr, const std::vector<double>& Gi,
-                             const std::vector<double>& xi_ren,
+                             const std::vector<double>& Sr_cur, double mu_cur,
                              std::vector<double>& out_re, std::vector<double>& out_im) {
         out_re.assign(static_cast<size_t>(Nk) * Nw, 0.0);
         out_im.assign(static_cast<size_t>(Nk) * Nw, 0.0);
-        // Static HF exchange cancels the -V_inf bump at w=wp inside F_sum_d!
+        // Exact interacting occupation n_k = f(beta*x0) + sum_w (G_r - G_ref), clamped to [0, 1]
         std::vector<double> nk_occ(Nk, 0.0);
-        for (int j = 0; j < Nk; ++j) nk_occ[j] = fermi(beta * xi_ren[j]);
+        for (int j = 0; j < Nk; ++j) {
+            double x0 = kg.k[j] * kg.k[j] / (2.0 * kMStar) - mu_cur + Sr_cur[static_cast<size_t>(j) * Nw + (Nw - 1)];
+            double s = 0.0;
+            for (int b = 0; b < Nw; ++b) {
+                double wb = wg.w[b];
+                s += 2.0 * wg.ww[b] * (Gr[static_cast<size_t>(j) * Nw + b] + x0 / (x0 * x0 + wb * wb));
+            }
+            double v = fermi(beta * x0) + s;
+            nk_occ[j] = std::max(0.0, std::min(1.0, v));
+        }
         std::vector<double> sig_hf(Nk, 0.0);
         for (int i = 0; i < Nk; ++i) {
             double s = 0.0;
             for (int j = 0; j < Nk; ++j) s += K_kp_bare[static_cast<size_t>(i) * Nk + j] * nk_occ[j];
             sig_hf[i] = -s;
         }
-        if (!use_pi) {
-            // Exact separable
-            std::vector<double> GRF(static_cast<size_t>(Nk) * Nw, 0.0);
-            std::vector<double> GIF(static_cast<size_t>(Nk) * Nw, 0.0);
-            for (int j = 0; j < Nk; ++j) {
-                for (int a = 0; a < Nw; ++a) {
-                    double sr = 0.0, si = 0.0;
-                    for (int b = 0; b < Nw; ++b) {
-                        double wb = wg.ww[b];
-                        sr += Gr[static_cast<size_t>(j) * Nw + b] * wb * F_sum_d[static_cast<size_t>(a) * Nw + b];
-                        si += Gi[static_cast<size_t>(j) * Nw + b] * wb * F_diff[static_cast<size_t>(a) * Nw + b];
-                    }
-                    GRF[static_cast<size_t>(j) * Nw + a] = sr;
-                    GIF[static_cast<size_t>(j) * Nw + a] = si;
+        // Term 1 (exact for both bare and screened): V_inf * (F3 - 1) with analytic LO peak correction
+        std::vector<double> GRF(static_cast<size_t>(Nk) * Nw, 0.0);
+        std::vector<double> GIF(static_cast<size_t>(Nk) * Nw, 0.0);
+        for (int j = 0; j < Nk; ++j) {
+            for (int a = 0; a < Nw; ++a) {
+                double sr = 0.0, si = 0.0;
+                for (int b = 0; b < Nw; ++b) {
+                    double wb = wg.ww[b];
+                    sr += Gr[static_cast<size_t>(j) * Nw + b] * wb * F_sum_d[static_cast<size_t>(a) * Nw + b];
+                    si += Gi[static_cast<size_t>(j) * Nw + b] * wb * F_diff[static_cast<size_t>(a) * Nw + b];
                 }
+                GRF[static_cast<size_t>(j) * Nw + a] = sr + Gr[static_cast<size_t>(j) * Nw + a] * err_sum[a];
+                GIF[static_cast<size_t>(j) * Nw + a] = si + Gi[static_cast<size_t>(j) * Nw + a] * err_diff[a];
             }
-            for (int i = 0; i < Nk; ++i) {
-                for (int a = 0; a < Nw; ++a) {
-                    double sr = 0.0, si = 0.0;
-                    for (int j = 0; j < Nk; ++j) {
-                        double kji = K_kp_bare[static_cast<size_t>(i) * Nk + j];
-                        sr += kji * GRF[static_cast<size_t>(j) * Nw + a];
-                        si += kji * GIF[static_cast<size_t>(j) * Nw + a];
-                    }
-                    out_re[static_cast<size_t>(i) * Nw + a] = sig_hf[i] - sr;
-                    out_im[static_cast<size_t>(i) * Nw + a] = -si;
+        }
+        for (int i = 0; i < Nk; ++i) {
+            for (int a = 0; a < Nw; ++a) {
+                double sr = 0.0, si = 0.0;
+                for (int j = 0; j < Nk; ++j) {
+                    double kji = K_kp_bare[static_cast<size_t>(i) * Nk + j];
+                    sr += kji * GRF[static_cast<size_t>(j) * Nw + a];
+                    si += kji * GIF[static_cast<size_t>(j) * Nw + a];
                 }
+                out_re[static_cast<size_t>(i) * Nw + a] = sig_hf[i] - sr;
+                out_im[static_cast<size_t>(i) * Nw + a] = -si;
             }
-        } else {
-            // Exact factorized screened Sigma!
-            // Note: Sigma_re uses [W(w-wp) - V_inf] + [W(w+wp) - V_inf] plus HF(-V_inf)!
-            // Write L_dW[iv] = L_scr_v[iv] * F3(v) - L_sym_bare, and L_W[iv] = L_scr_v[iv] * F3(v)!
+        }
+        if (use_pi) {
+            // Term 2 (screened residual): V_inf * F3 * (R_scr - 1), smooth & zero LO-pole cancellation loss!
             std::vector<std::vector<double>> BR(nvk, std::vector<double>(static_cast<size_t>(Nk) * Nw, 0.0));
             std::vector<std::vector<double>> BI(nvk, std::vector<double>(static_cast<size_t>(Nk) * Nw, 0.0));
             for (int a = 0; a < Nw; ++a) {
@@ -776,28 +838,14 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
                     }
                 }
             }
-            // Subtract bare -V_inf from BR (remember sum of Gr over wp is handled by HF cancellation!)
-            // Specifically: -K_kp_bare @ (sum_b 2*wb*Gr) cancels +sig_hf to yield W(q,v) - V_inf(q)!
-            std::vector<double> gr_sum(Nk, 0.0);
-            for (int j = 0; j < Nk; ++j) {
-                double s = 0.0;
-                for (int b = 0; b < Nw; ++b) s += 2.0 * wg.ww[b] * Gr[static_cast<size_t>(j) * Nw + b];
-                gr_sum[j] = s;
-            }
-            for (int i = 0; i < Nk; ++i) {
-                double hf_corr = 0.0;
-                for (int j = 0; j < Nk; ++j) hf_corr += K_kp_bare[static_cast<size_t>(i) * Nk + j] * gr_sum[j];
-                double base_re = sig_hf[i] + hf_corr; // cancels -V_inf in Re Sigma!
-                for (int a = 0; a < Nw; ++a) out_re[static_cast<size_t>(i) * Nw + a] = base_re;
-            }
             for (int iv = 0; iv < nvk; ++iv) {
-                const auto& Lv = L_scr_v[iv];
+                const auto& dLv = dL_scr_v[iv];
                 for (int i = 0; i < Nk; ++i) {
                     double ki = kg.k[i];
                     for (int a = 0; a < Nw; ++a) {
                         double sr = 0.0, si = 0.0;
                         for (int j = 0; j < Nk; ++j) {
-                            double kji = Lv[static_cast<size_t>(i) * Nk + j] * (kg.k[j] / ki) * kg.wk[j];
+                            double kji = dLv[static_cast<size_t>(i) * Nk + j] * (kg.k[j] / ki) * kg.wk[j];
                             sr += kji * BR[iv][static_cast<size_t>(j) * Nw + a];
                             si += kji * BI[iv][static_cast<size_t>(j) * Nw + a];
                         }
@@ -840,25 +888,20 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
 
     bool do_scf = (cfg.method != "G0W0" && cfg.method != "G0V" && cfg.method != "G0W0_nophonon");
     if (!do_scf) {
-        // One-shot: compute Sigma once for reporting Z_G0W0, then reset G to bare G_0 for pairing!
-        std::vector<double> xi0(Nk);
-        for (int i = 0; i < Nk; ++i) xi0[i] = kg.k[i] * kg.k[i] / (2.0 * kMStar) - mu0;
         std::vector<double> sr, si;
-        compute_Sigma(sol.G_re, sol.G_im, xi0, sr, si);
+        compute_Sigma(sol.G_re, sol.G_im, sol.Sig_re, mu0, sr, si);
         sol.Z_kF = 1.0 - si[static_cast<size_t>(ikF) * Nw] / wg.w[0];
         sol.Sig_re_kF0_meV = sr[static_cast<size_t>(ikF) * Nw] * kHaToMeV;
         sol.scf_iters = 1;
         sol.scf_res = 0.0;
     } else {
-        std::vector<double> nr, ni, xi_ren(Nk);
+        std::vector<double> nr, ni;
         for (int it = 1; it <= cfg.max_scf; ++it) {
             sol.scf_iters = it;
             double mu_eff = mu0 + sol.Sig_re[static_cast<size_t>(ikF) * Nw];
             sol.mu_eff = mu_eff;
             update_G(mu_eff);
-            for (int i = 0; i < Nk; ++i)
-                xi_ren[i] = kg.k[i] * kg.k[i] / (2.0 * kMStar) - mu_eff + sol.Sig_re[static_cast<size_t>(i) * Nw];
-            if (update_pi && it >= 2 && (it <= 4 || it % 4 == 0)) {
+            if (update_pi && (it == 3 || it == 8 || it == 16 || it == 28 || it == 40)) {
                 ScreeningTable scr_new = sol.scr;
                 update_Pi_dressed(scr_new, sol);
                 for (size_t idx = 0; idx < sol.scr.Pi.size(); ++idx)
@@ -866,7 +909,7 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
                 scr = sol.scr;
                 rebuild_L_scr();
             }
-            compute_Sigma(sol.G_re, sol.G_im, xi_ren, nr, ni);
+            compute_Sigma(sol.G_re, sol.G_im, sol.Sig_re, mu_eff, nr, ni);
             double diff = 0.0, norm = 1e-12;
             for (size_t idx = 0; idx < nr.size(); ++idx) {
                 double dr = nr[idx] - sol.Sig_re[idx];
@@ -1208,142 +1251,364 @@ inline double pdf_cauchy_sym(double x, double x0, double xmax) {
     return 1.0 / (2.0 * x0 * th_max * (1.0 + (x / x0) * (x / x0)));
 }
 
-// Exact 3-mode zero-T Matsubara-residue kernel for crossed polar self-energy Sigma_X^(2)(k, i*w_k)
-// Uses exact W_dyn(q, iv) = -sum_j (4*pi*C_j/eps_inf) * w_j^2 / [q^2*(iv^2 + w_j^2)]
-// For G_QP(p, iw) = 1/(Z*iw - xi_p) = (1/Z)/(iw - xi_p/Z), with n_B(w_LO) = 0 (exact to 10^-100 at T<=3.5 K):
-// When xi_1, xi_2, xi_12 >= 0 (dominates dilute SrTiO3!), exact residue over v1, v2 gives:
-//   Sigma_X^(2)(k, iw) = (1/Z^3) sum_{j,l} int d^3q1 d^3q2 g_j(q1)^2 g_l(q2)^2
-//                        * (-1) / [(w_j + e1 - i*w)(w_l + e2 - i*w)(w_j + w_l + e12 - i*w)]
-// where e = xi/Z and g_j(q)^2 = (2*pi*C_j*w_j)/(eps_inf*q^2).
-// Note: At Z=1, mu=0, k=0, w=0 this reproduces exact 2-phonon polaron E2_cross = -139.364 meV
-// and Z2_cross = +2.8626 (data/cpp_polaron.json) without any 1/q^6 MC frequency variance!
-void eval_sigma_x_residue(const ScgwSol& sol, int64_t n_sig, uint64_t seed,
-                          double Z_qp, double mu_qp, double f_override,
-                          double& delta_mu_meV, double& delta_mu_err_meV,
-                          double& Z2_cross, double& Z2_cross_err,
-                          double& dlam_Sigma, double& dlam_Sigma_err,
-                          double& dlam_mu, double& dlam_Sigma_net, double& dlam_Sigma_net_err,
-                          double& E2_cross_k0_meV, double& E2_cross_k0_err_meV) {
+// Exact finite-T long-double pole-safe S_00, S_10, S_11 for cancellation-free full F3(v1)*F3(v2) evaluation!
+// Remember F3(v) = f_lst + sum_j C_j * v^2/(v^2+w_j^2) = 1 + sum_j (C_j*w_j/2) * D_j(iv),
+// where D_j(0) = -2/w_j so F3(0) = f_lst = 2.686e-4 (99.97% exact cancellation of v=0 1/T peak!).
+using ld_t = long double;
+using cld_t = std::complex<long double>;
+
+inline ld_t fermi_ld(ld_t x) {
+    if (x > 80.0L) return 0.0L;
+    if (x < -80.0L) return 1.0L;
+    return 1.0L / (std::exp(x) + 1.0L);
+}
+inline ld_t bose_ld(ld_t x) {
+    if (x > 80.0L) return 0.0L;
+    if (x < -80.0L) return -1.0L;
+    return 1.0L / std::expm1(x);
+}
+inline ld_t phi1_ld(ld_t x) {
+    if (std::abs(x) < 1e-7L) return 1.0L + 0.5L * x + x * x / 6.0L;
+    if (x > 80.0L) return std::exp(80.0L) / x;
+    return std::expm1(x) / x;
+}
+
+inline cld_t eval_S00_ld(ld_t beta, ld_t w, ld_t e1, ld_t e2, ld_t e12) {
+    ld_t f1 = fermi_ld(beta * e1), f2 = fermi_ld(beta * e2), f12 = fermi_ld(beta * e12);
+    ld_t num = -(f1 * f2 * (1.0L - f12) + (1.0L - f1) * (1.0L - f2) * f12);
+    return num / cld_t(-(e1 + e2 - e12), w);
+}
+
+inline cld_t eval_S10_ld(ld_t beta, ld_t w, ld_t e1, ld_t e2, ld_t e12, ld_t w1) {
+    ld_t f1 = fermi_ld(beta * e1), f2 = fermi_ld(beta * e2), f12 = fermi_ld(beta * e12);
+    ld_t nb1 = bose_ld(beta * w1);
+    cld_t p1(-e1, w);
+    ld_t B = e2 - e12, df = f2 - f12;
+    ld_t xm = beta * (B - w1), xp = beta * (B + w1);
+    ld_t tm = (std::abs(xm) > 1e-3L) ? ((df * nb1 + f2 * (1.0L - f12)) / (B - w1))
+                                      : (-beta * f2 * (1.0L + nb1) * (1.0L - f12) * phi1_ld(xm));
+    ld_t tp = (std::abs(xp) > 1e-3L) ? ((df * (1.0L + nb1) - f2 * (1.0L - f12)) / (B + w1))
+                                      : (-beta * f2 * nb1 * (1.0L - f12) * phi1_ld(xp));
+    cld_t jp1 = (1.0L + nb1 - f1) / (p1 - w1) + (nb1 + f1) / (p1 + w1);
+    return (df * jp1 - (tm + tp)) / (p1 - B);
+}
+
+inline cld_t eval_S11_ld(ld_t beta, ld_t w, ld_t e1, ld_t e2, ld_t e12, ld_t w1, ld_t w2) {
+    ld_t f1 = fermi_ld(beta * e1), f2 = fermi_ld(beta * e2), f12 = fermi_ld(beta * e12);
+    ld_t nb1 = bose_ld(beta * w1), nb2 = bose_ld(beta * w2);
+    cld_t p1(-e1, w), a(-e2, w);
+    ld_t B = e2 - e12;
+    cld_t jp1 = (1.0L + nb1 - f1) / (p1 - w1) + (nb1 + f1) / (p1 + w1);
+    cld_t tot(0.0L, 0.0L);
+    for (ld_t s : {1.0L, -1.0L}) {
+        ld_t cs12 = (s > 0.0L) ? (1.0L + nb2 - f12) : (nb2 + f12);
+        cld_t r(-e12 - s * w2, w);
+        ld_t fr = fermi_ld(beta * (e12 + s * w2));
+        cld_t kp;
+        if (std::abs(p1 - r) > 1e-10L) {
+            cld_t jpr = (1.0L + nb1 - fr) / (r - w1) + (nb1 + fr) / (r + w1);
+            kp = -(jp1 - jpr) / (p1 - r);
+        } else {
+            kp = (1.0L + nb1 - f1) / ((p1 - w1) * (p1 - w1))
+               + (nb1 + f1) / ((p1 + w1) * (p1 + w1))
+               + beta * f1 * (1.0L - f1) * (1.0L / (p1 - w1) - 1.0L / (p1 + w1));
+        }
+        tot += (cs12 / (a - s * w2)) * kp;
+    }
+    ld_t df = f2 - f12;
+    ld_t xm = beta * (B - w1), xp = beta * (B + w1);
+    ld_t tm = (std::abs(xm) > 1e-3L) ? ((df * nb1 + f2 * (1.0L - f12)) / (B - w1))
+                                      : (-beta * f2 * (1.0L + nb1) * (1.0L - f12) * phi1_ld(xm));
+    ld_t tp = (std::abs(xp) > 1e-3L) ? ((df * (1.0L + nb1) - f2 * (1.0L - f12)) / (B + w1))
+                                      : (-beta * f2 * nb1 * (1.0L - f12) * phi1_ld(xp));
+    cld_t D2a = (2.0L * w2) / (a * a - w2 * w2);
+    tot += D2a * (df * jp1 - (tm + tp)) / (p1 - B);
+    return tot;
+}
+
+// Double-precision wrapper for smoke test
+inline std::complex<double> eval_S11(double beta, double w, double e1, double e2, double e12, double w1, double w2) {
+    auto z = eval_S11_ld(beta, w, e1, e2, e12, w1, w2);
+    return {static_cast<double>(z.real()), static_cast<double>(z.imag())};
+}
+
+// Compute FULL combined F3(v1)*F3(v2) Matsubara sum AND its DD-only part at the SAME (e1, e2, e12)!
+// Using long double cancels v1=0/v2=0 1/T terms cleanly to ~1e-8!
+inline void eval_S_full_F3(double beta_d, double w_d, double e1_d, double e2_d, double e12_d,
+                           const std::array<double, 3>& C_d, const std::array<double, 3>& wlo_d,
+                           bool include_Vinf, std::complex<double>& out_tot,
+                           std::complex<double>& out_DD, std::complex<double>& out_0D,
+                           std::complex<double>& out_00) {
+    ld_t beta = beta_d, w = w_d, e1 = e1_d, e2 = e2_d, e12 = e12_d;
+    std::array<ld_t, 3> a{}, wlo{};
+    for (int j = 0; j < 3; ++j) {
+        wlo[j] = wlo_d[j];
+        a[j] = static_cast<ld_t>(C_d[j]) * wlo[j] * 0.5L;
+    }
+    cld_t s11_sum(0.0L, 0.0L);
+    for (int j = 0; j < 3; ++j)
+        for (int l = 0; l < 3; ++l)
+            s11_sum += (a[j] * a[l]) * eval_S11_ld(beta, w, e1, e2, e12, wlo[j], wlo[l]);
+    out_DD = {static_cast<double>(s11_sum.real()), static_cast<double>(s11_sum.imag())};
+    if (!include_Vinf) {
+        out_0D = {0.0, 0.0}; out_00 = {0.0, 0.0}; out_tot = out_DD;
+        return;
+    }
+    cld_t s00 = eval_S00_ld(beta, w, e1, e2, e12);
+    cld_t s10_sum(0.0L, 0.0L);
+    for (int j = 0; j < 3; ++j) {
+        s10_sum += a[j] * (eval_S10_ld(beta, w, e1, e2, e12, wlo[j])
+                         + eval_S10_ld(beta, w, e2, e1, e12, wlo[j]));
+    }
+    cld_t tot = s00 + s10_sum + s11_sum;
+    out_00 = {static_cast<double>(s00.real()), static_cast<double>(s00.imag())};
+    out_0D = {static_cast<double>(s10_sum.real()), static_cast<double>(s10_sum.imag())};
+    out_tot = {static_cast<double>(tot.real()), static_cast<double>(tot.imag())};
+}
+
+// Compute FULL combined F3(v1)*F3(v2) at the SAME (q1, q2) sample!
+// Using the same static RPA screening R_scr(q, 0) on V_inf and W_dyn preserves
+// the exact W(q, 0) = f_LST * V_inf(q) * R_scr(q, 0) identity!
+// Also evaluates R=1 unscreened and the bracket |Sigma_X[R=1] - Sigma_X[R=R_scr(0)]|.
+struct SigmaXRes {
+    double delta_mu_meV = 0.0, delta_mu_err_meV = 0.0;
+    double delta_mu_DD_meV = 0.0, delta_mu_0D_meV = 0.0, delta_mu_00_meV = 0.0;
+    double Z2_cross = 0.0, Z2_cross_err = 0.0;
+    double E2_cross_k0_meV = 0.0, E2_cross_k0_err_meV = 0.0;
+    double dlam_Sigma = 0.0, dlam_Sigma_err = 0.0;
+    double dlam_mu = 0.0;
+    double dlam_SigNet_DD = 0.0, dlam_SigNet_DD_err = 0.0;
+    double dlam_SigNet_0D = 0.0, dlam_SigNet_0D_err = 0.0;
+    double dlam_SigNet_00 = 0.0, dlam_SigNet_00_err = 0.0;
+    double dlam_SigNet_tot = 0.0, dlam_SigNet_tot_err = 0.0;
+    double dlam_SigNet_DD_R1 = 0.0, dlam_SigNet_0D_R1 = 0.0, dlam_SigNet_00_R1 = 0.0;
+    double dlam_SigNet_tot_R1 = 0.0, dlam_SigNet_tot_R1_err = 0.0;
+    double off_pole_dR_bound = 0.0;
+};
+
+SigmaXRes eval_sigma_x_screened(const ScgwSol& sol, int64_t n_sig, uint64_t seed,
+                                double Z_qp, double mu_qp, double f_override,
+                                bool use_screen, bool include_Vinf) {
+    SigmaXRes res;
     auto C = three_mode_C(f_override);
     std::array<double, 3> wlo{};
     for (int j = 0; j < 3; ++j) wlo[j] = kWLO_meV[j] / kHaToMeV;
-    const double q0 = std::sqrt(2.0 * kMStar * wlo[1]) * 0.6;
-    const double qmax = 18.0 * std::sqrt(2.0 * kMStar * wlo[2]);
+    const double beta = 1.0 / sol.T_au;
+    const double w0_ref = kPi * sol.T_au;
+    const double kLO_typ = std::sqrt(2.0 * kMStar * wlo[1]);
+    const double q0_hi = std::max(0.5 * sol.kF, 0.6 * kLO_typ);
+    const double q0_lo = std::max(0.5 * sol.kF, 0.05 * kLO_typ);
+    const double qmax = std::max(18.0 * std::sqrt(2.0 * kMStar * wlo[2]), 12.0 * sol.kF);
+    const double q_reg = std::max(1e-3 * sol.kF, 1e-5 * kLO_typ);
     const double inv2pi2 = 1.0 / (2.0 * kPi * kPi);
     const double invZ3 = 1.0 / (Z_qp * Z_qp * Z_qp);
-    const double eff_m = kMStar * Z_qp; // e_p = p^2 / (2*m*Z) - mu/Z
+    const double eff_m = kMStar * Z_qp;
+    const double mu_e = mu_qp / Z_qp;
+    const double Vpre2 = ((4.0 * kPi) / kEpsInf) * ((4.0 * kPi) / kEpsInf);
+    const bool scr_on = use_screen && sol.scr.active;
+    auto get_R0 = [&](double q) -> double {
+        return scr_on ? sol.scr.eval_R(std::max(q, q_reg), 0.0, sol.no_phonon, f_override) : 1.0;
+    };
+
+    // 2-scale radial proposal for q (covers both k_F static region and k_LO phonon tail!)
+    auto draw_q_2s = [&](SplitMix64& r, double& q, double& jac_1d) {
+        double qt = 0.0, jt = 0.0;
+        if (r.next_u64() & 1ULL) sample_q_flat(r.uniform01(), q0_hi, qmax, qt, jt);
+        else sample_q_flat(r.uniform01(), q0_lo, qmax, qt, jt);
+        q = qt;
+        double pm = 0.5 * (pdf_q_flat(q, q0_hi, qmax) + pdf_q_flat(q, q0_lo, qmax));
+        jac_1d = 1.0 / std::max(pm, 1e-300);
+    };
 
     ExtSampler ext;
     ext.build(sol);
     SplitMix64 rng(seed);
-    RunningStat st_e0, st_mu, st_Z2, st_Sig, st_net;
+    RunningStat st_e0, st_Z2;
+    RunningStat st_mu_tot, st_mu_DD, st_mu_0D, st_mu_00;
+    RunningStat st_Sig_tot;
+    RunningStat st_net_tot, st_net_tot_R1, st_net_DD, st_net_0D, st_net_00;
+    RunningStat st_net_DD_R1, st_net_0D_R1, st_net_00_R1;
+    RunningStat st_dR_bnd;
 
-    // 1. Exact k=0, w=0 benchmark (mu=0, Z=Z_qp) AND (k=kF, w=w0)
-    int64_t n_ref = std::min<int64_t>(n_sig, 200000);
-    for (int64_t i = 0; i < n_ref; ++i) {
-        double q1, jq1, q2, jq2;
-        sample_q_flat(rng.uniform01(), q0, qmax, q1, jq1);
-        sample_q_flat(rng.uniform01(), q0, qmax, q2, jq2);
-        double u12 = 2.0 * rng.uniform01() - 1.0;
-        double p12_2 = std::max(q1 * q1 + q2 * q2 + 2.0 * q1 * q2 * u12, 1e-24);
-        double e1 = q1 * q1 / (2.0 * eff_m);
-        double e2 = q2 * q2 / (2.0 * eff_m);
-        double e12 = p12_2 / (2.0 * eff_m);
-        double meas = (inv2pi2 * jq1) * (inv2pi2 * jq2) * invZ3;
-        double sum_e = 0.0, sum_z = 0.0;
-        for (int j = 0; j < 3; ++j) {
-            double gj2 = (2.0 * kPi * C[j] * wlo[j]) / kEpsInf; // q^2 * g_j(q)^2
-            for (int l = 0; l < 3; ++l) {
-                double gl2 = (2.0 * kPi * C[l] * wlo[l]) / kEpsInf;
-                double A = wlo[j] + e1, B = wlo[l] + e2, D = wlo[j] + wlo[l] + e12;
-                double term = gj2 * gl2 / (A * B * D);
-                sum_e -= term;
-                sum_z += term * (1.0 / A + 1.0 / B + 1.0 / D);
+    // 1. Exact polaron check at k=0, w=0 (DD only, Z=Z_qp, mu_qp)
+    if (!sol.no_phonon) {
+        int64_t n_ref = std::min<int64_t>(n_sig, 200000);
+        for (int64_t i = 0; i < n_ref; ++i) {
+            double q1, jq1, q2, jq2;
+            sample_q_flat(rng.uniform01(), q0_hi, qmax, q1, jq1);
+            sample_q_flat(rng.uniform01(), q0_hi, qmax, q2, jq2);
+            double u12 = 2.0 * rng.uniform01() - 1.0;
+            double p12_2 = std::max(q1 * q1 + q2 * q2 + 2.0 * q1 * q2 * u12, 1e-24);
+            double e1 = q1 * q1 / (2.0 * eff_m) - mu_e;
+            double e2 = q2 * q2 / (2.0 * eff_m) - mu_e;
+            double e12 = p12_2 / (2.0 * eff_m) - mu_e;
+            double meas = (inv2pi2 * jq1) * (inv2pi2 * jq2) * invZ3 * Vpre2;
+            double R12 = get_R0(q1) * get_R0(q2);
+            if (mu_e <= 0.0) {
+                double sum_e = 0.0, sum_z = 0.0;
+                for (int j = 0; j < 3; ++j) {
+                    double aj = 0.5 * C[j] * wlo[j];
+                    for (int l = 0; l < 3; ++l) {
+                        double al = 0.5 * C[l] * wlo[l];
+                        double A = wlo[j] + e1, B = wlo[l] + e2, D = wlo[j] + wlo[l] + e12;
+                        double term = R12 * (aj * al) / (A * B * D);
+                        sum_e -= term;
+                        sum_z += term * (1.0 / A + 1.0 / B + 1.0 / D);
+                    }
+                }
+                st_e0.add(meas * sum_e * kHaToMeV);
+                st_Z2.add(meas * sum_z);
+            } else {
+                std::complex<double> st, sdd, s0d, s00;
+                eval_S_full_F3(beta, w0_ref, e1, e2, e12, C, wlo, false, st, sdd, s0d, s00);
+                st_e0.add(meas * R12 * sdd.real() * kHaToMeV);
+                st_Z2.add(-meas * R12 * sdd.imag() / w0_ref);
             }
         }
-        st_e0.add(meas * sum_e * kHaToMeV);
-        st_Z2.add(meas * sum_z);
     }
 
-    // 2. Evaluate Sigma_X(kF, w0) (mu=mu_qp, particle-sector xi>0 regularized cleanly at Fermi surface)
-    //    AND dlam_Sigma, dlam_Sigma_net via exact ExtSampler over K = (k, w)!
+    // 2. Unified cancellation-free MC loop: ALWAYS evaluates DD, 0D, 00 at the SAME (q1, q2)!
     for (int64_t i = 0; i < n_sig; ++i) {
         double q1, jq1, q2, jq2;
-        sample_q_flat(rng.uniform01(), q0, qmax, q1, jq1);
-        sample_q_flat(rng.uniform01(), q0, qmax, q2, jq2);
+        draw_q_2s(rng, q1, jq1);
+        draw_q_2s(rng, q2, jq2);
         double u1 = 2.0 * rng.uniform01() - 1.0;
         double u2 = 2.0 * rng.uniform01() - 1.0;
         double phi12 = 2.0 * kPi * rng.uniform01();
         double s1 = std::sqrt(std::max(0.0, 1.0 - u1 * u1));
         double s2 = std::sqrt(std::max(0.0, 1.0 - u2 * u2));
         double q1d2 = q1 * q2 * (u1 * u2 + s1 * s2 * std::cos(phi12));
-        double meas = (inv2pi2 * jq1) * (inv2pi2 * jq2) * invZ3;
+        double meas = (inv2pi2 * jq1) * (inv2pi2 * jq2) * invZ3 * Vpre2;
+        double R1 = get_R0(q1), R2 = get_R0(q2);
+        double R12 = R1 * R2;
+        double dR12 = scr_on ? (1.0 - R12) : 0.0; // exact upper bound on R(q1,v1)R(q2,v2) - R(q1,0)R(q2,0) >= 0!
 
-        // Evaluate at (kF, w0) first
-        auto eval_pt = [&](double k, double w) -> std::complex<double> {
+        auto eval_pt = [&](double k, double w, std::complex<double>& ot, std::complex<double>& odd,
+                           std::complex<double>& o0d, std::complex<double>& o00) {
             double k1_2 = std::max(k * k + q1 * q1 - 2.0 * k * q1 * u1, 1e-24);
             double k2_2 = std::max(k * k + q2 * q2 - 2.0 * k * q2 * u2, 1e-24);
             double k12_2 = std::max(k * k + q1 * q1 + q2 * q2 - 2.0 * k * q1 * u1 - 2.0 * k * q2 * u2 + 2.0 * q1d2, 1e-24);
-            // Particle-sector energy relative to mu (exact for |xi| < w_LO since w_LO >> EF)
-            double e1 = std::max(k1_2 / (2.0 * eff_m) - mu_qp / Z_qp, 0.0);
-            double e2 = std::max(k2_2 / (2.0 * eff_m) - mu_qp / Z_qp, 0.0);
-            double e12 = std::max(k12_2 / (2.0 * eff_m) - mu_qp / Z_qp, 0.0);
-            std::complex<double> acc(0.0, 0.0);
-            for (int j = 0; j < 3; ++j) {
-                double gj2 = (2.0 * kPi * C[j] * wlo[j]) / kEpsInf;
-                for (int l = 0; l < 3; ++l) {
-                    double gl2 = (2.0 * kPi * C[l] * wlo[l]) / kEpsInf;
-                    std::complex<double> d1(wlo[j] + e1, -w);
-                    std::complex<double> d2(wlo[l] + e2, -w);
-                    std::complex<double> d3(wlo[j] + wlo[l] + e12, -w);
-                    acc -= (gj2 * gl2) / (d1 * d2 * d3);
-                }
+            double e1 = k1_2 / (2.0 * eff_m) - mu_e;
+            double e2 = k2_2 / (2.0 * eff_m) - mu_e;
+            double e12 = k12_2 / (2.0 * eff_m) - mu_e;
+            if (sol.no_phonon) {
+                auto s00 = eval_S00_ld(beta, w, e1, e2, e12);
+                std::complex<double> z(static_cast<double>(s00.real()), static_cast<double>(s00.imag()));
+                odd = {0.0, 0.0}; o0d = {0.0, 0.0}; o00 = z; ot = z;
+            } else {
+                eval_S_full_F3(beta, w, e1, e2, e12, C, wlo, include_Vinf, ot, odd, o0d, o00);
             }
-            return meas * acc;
         };
 
-        auto sx0 = eval_pt(sol.kF, 0.0);
-        st_mu.add(sx0.real());
+        std::complex<double> t0, dd0, d0d0, d000;
+        std::complex<double> tK, ddK, d0dK, d00K;
+        eval_pt(sol.kF, w0_ref, t0, dd0, d0d0, d000);
 
         double swK = 1.0;
         size_t iK = ext.draw(rng, swK);
         int ik = ext.ik_of[iK], iw = ext.iw_of[iK];
         int Nw = static_cast<int>(sol.wg.w.size());
         double k = sol.kg.k[ik], wk = swK * sol.wg.w[iw];
-        auto sxK = eval_pt(k, wk);
+        eval_pt(k, wk, tK, ddK, d0dK, d00K);
         std::complex<double> GK(sol.G_re[static_cast<size_t>(ik) * Nw + iw],
                                 (swK >= 0.0 ? 1.0 : -1.0) * sol.G_im[static_cast<size_t>(ik) * Nw + iw]);
         double pre = 2.0 * sol.lambda * ext.Z1 * ext.abs_phi[iK];
-        st_Sig.add(pre * (GK * sxK).real());
-        st_net.add(pre * (GK * (sxK - sx0.real())).real());
+
+        st_mu_tot.add(meas * R12 * t0.real());
+        st_mu_DD.add(meas * R12 * dd0.real());
+        st_mu_0D.add(meas * R12 * d0d0.real());
+        st_mu_00.add(meas * R12 * d000.real());
+
+        st_Sig_tot.add(pre * meas * R12 * (GK * tK).real());
+        double net_r1 = pre * meas * (GK * (tK - t0.real())).real();
+        st_net_tot_R1.add(net_r1);
+        st_net_tot.add(R12 * net_r1);
+        st_net_DD_R1.add(pre * meas * (GK * (ddK - dd0.real())).real());
+        st_net_DD.add(R12 * pre * meas * (GK * (ddK - dd0.real())).real());
+        st_net_0D_R1.add(pre * meas * (GK * (d0dK - d0d0.real())).real());
+        st_net_0D.add(R12 * pre * meas * (GK * (d0dK - d0d0.real())).real());
+        st_net_00_R1.add(pre * meas * (GK * (d00K - d000.real())).real());
+        st_net_00.add(R12 * pre * meas * (GK * (d00K - d000.real())).real());
+        if (scr_on) st_dR_bnd.add(pre * meas * dR12 * std::abs(GK * (tK - t0.real())));
     }
-    E2_cross_k0_meV = st_e0.mean();
-    E2_cross_k0_err_meV = st_e0.stderr();
-    Z2_cross = st_Z2.mean();
-    Z2_cross_err = st_Z2.stderr();
-    delta_mu_meV = st_mu.mean() * kHaToMeV;
-    delta_mu_err_meV = st_mu.stderr() * kHaToMeV;
-    dlam_Sigma = st_Sig.mean();
-    dlam_Sigma_err = st_Sig.stderr();
-    dlam_mu = -2.0 * sol.lambda * st_mu.mean() * ext.reG_mu;
-    dlam_Sigma_net = st_net.mean();
-    dlam_Sigma_net_err = st_net.stderr();
+
+    res.E2_cross_k0_meV = st_e0.mean();
+    res.E2_cross_k0_err_meV = st_e0.stderr();
+    res.Z2_cross = st_Z2.mean();
+    res.Z2_cross_err = st_Z2.stderr();
+    res.delta_mu_meV = st_mu_tot.mean() * kHaToMeV;
+    res.delta_mu_err_meV = st_mu_tot.stderr() * kHaToMeV;
+    res.delta_mu_DD_meV = st_mu_DD.mean() * kHaToMeV;
+    res.delta_mu_0D_meV = st_mu_0D.mean() * kHaToMeV;
+    res.delta_mu_00_meV = st_mu_00.mean() * kHaToMeV;
+    res.dlam_Sigma = st_Sig_tot.mean();
+    res.dlam_Sigma_err = st_Sig_tot.stderr();
+    res.dlam_mu = -2.0 * sol.lambda * st_mu_tot.mean() * ext.reG_mu;
+    res.dlam_SigNet_DD = st_net_DD.mean(); res.dlam_SigNet_DD_err = st_net_DD.stderr();
+    res.dlam_SigNet_0D = st_net_0D.mean(); res.dlam_SigNet_0D_err = st_net_0D.stderr();
+    res.dlam_SigNet_00 = st_net_00.mean(); res.dlam_SigNet_00_err = st_net_00.stderr();
+    res.dlam_SigNet_tot = st_net_tot.mean(); res.dlam_SigNet_tot_err = st_net_tot.stderr();
+    res.dlam_SigNet_DD_R1 = st_net_DD_R1.mean();
+    res.dlam_SigNet_0D_R1 = st_net_0D_R1.mean();
+    res.dlam_SigNet_00_R1 = st_net_00_R1.mean();
+    res.dlam_SigNet_tot_R1 = st_net_tot_R1.mean();
+    res.dlam_SigNet_tot_R1_err = st_net_tot_R1.stderr();
+    res.off_pole_dR_bound = st_dR_bnd.mean();
+    return res;
 }
 
 struct VertexRes {
     double norm_mc = 0.0, norm_err = 0.0;
     double lam_gw_mc = 0.0, lam_gw_err = 0.0;
     double dlam_X = 0.0, dlam_X_err = 0.0;
-    double dlam_X_LL = 0.0, dlam_X_LH = 0.0, dlam_X_HH = 0.0;
+    double dlam_X_LL = 0.0, dlam_X_LL_err = 0.0;
+    double dlam_X_LH = 0.0, dlam_X_LH_err = 0.0;
+    double dlam_X_HH = 0.0, dlam_X_HH_err = 0.0;
     double dlam_Y = 0.0, dlam_Y_err = 0.0;
-    double dlam_Y_LL = 0.0, dlam_Y_LH = 0.0, dlam_Y_HH = 0.0;
+    double dlam_Y_LL = 0.0, dlam_Y_LL_err = 0.0;
+    double dlam_Y_LH = 0.0, dlam_Y_LH_err = 0.0;
+    double dlam_Y_HH = 0.0, dlam_Y_HH_err = 0.0;
+    // Screened Sigma_X^(2) at Z = Z_kF (dressed QP) and Z = 1.0 (bare upper bound)
     double dlam_Sigma = 0.0, dlam_Sigma_err = 0.0;
     double dlam_mu = 0.0;
+    double dlam_SigNet_DD = 0.0, dlam_SigNet_DD_err = 0.0;
+    double dlam_SigNet_0D = 0.0, dlam_SigNet_0D_err = 0.0;
+    double dlam_SigNet_00 = 0.0, dlam_SigNet_00_err = 0.0;
     double dlam_Sigma_net = 0.0, dlam_Sigma_net_err = 0.0;
+    double dlam_SigNet_DD_R1 = 0.0, dlam_SigNet_0D_R1 = 0.0, dlam_SigNet_00_R1 = 0.0;
+    double off_pole_dR_bound = 0.0;
+    double dlam_SigNet_Z1_DD = 0.0, dlam_SigNet_Z1_0D = 0.0, dlam_SigNet_Z1_00 = 0.0;
+    double dlam_SigNet_Z1_tot = 0.0, dlam_SigNet_Z1_err = 0.0;
     double delta_mu_meV = 0.0, delta_mu_err_meV = 0.0;
+    double delta_mu_DD_meV = 0.0, delta_mu_0D_meV = 0.0, delta_mu_00_meV = 0.0;
     double Z2_cross_res = 0.0, E2_cross_k0_meV = 0.0;
     double dlam_tot_XY_SigNet = 0.0, dlam_tot_err = 0.0;
 };
+
+// Exact 2-scale radial (mu0 + |Sr0|) + Coulomb angle helper for Y's 3D MIS on P!
+inline void sample_p_xi_2s(SplitMix64& rng, double mu0, double xi_lo, double mu_hi, double xi_hi,
+                           double pmax, double& p) {
+    double jd = 0.0;
+    if (rng.next_u64() & 1ULL) sample_p_xi(rng.uniform01(), mu0, xi_lo, pmax, p, jd);
+    else sample_p_xi(rng.uniform01(), mu_hi, xi_hi, pmax, p, jd);
+}
+inline double g_coulomb_p_xi_2s(double k_ref, double p, double mu0, double xi_lo,
+                                double mu_hi, double xi_hi, double pmax, double qreg2) {
+    if (p <= 1e-18 || p >= pmax || k_ref <= 1e-18) return 0.0;
+    auto inv_jp = [&](double mu_v, double xi_v) -> double {
+        double ximin = -mu_v;
+        double ximax = pmax * pmax / (2.0 * kMStar) - mu_v;
+        double tmin = std::atan(ximin / xi_v);
+        double tmax = std::atan(ximax / xi_v);
+        double xi = p * p / (2.0 * kMStar) - mu_v;
+        double inv_cos2 = 1.0 + (xi / xi_v) * (xi / xi_v);
+        return 1.0 / std::max(kMStar * p * xi_v * (tmax - tmin) * inv_cos2, 1e-300);
+    };
+    double qmin2 = (k_ref - p) * (k_ref - p) + qreg2;
+    double qmax2 = (k_ref + p) * (k_ref + p) + qreg2;
+    double lr = std::log(qmax2 / qmin2);
+    return (2.0 * k_ref * p / std::max(lr, 1e-300)) * 0.5 * (inv_jp(mu0, xi_lo) + inv_jp(mu_hi, xi_hi));
+}
 
 VertexRes eval_vertex_mc(const ScgwSol& sol, int64_t n_samples, uint64_t seed, bool /*do_pi*/) {
     const double kLO_typ = std::sqrt(2.0 * kMStar * (kWLO_meV[1] / kHaToMeV));
@@ -1351,25 +1616,29 @@ VertexRes eval_vertex_mc(const ScgwSol& sol, int64_t n_samples, uint64_t seed, b
     const double w_max = sol.wg.w.back();
     const double q0 = std::max(0.5 * sol.kF, 0.25 * kLO_typ);
     const double w0_f = std::max(4.0 * kPi * sol.T_au, 0.25 * (kWLO_meV[1] / kHaToMeV));
-    const double xi0 = std::max(6.0 * kPi * sol.T_au, 0.08 * (kWLO_meV[1] / kHaToMeV));
     const double q_reg = std::max(1e-3 * sol.kF, 1e-5 * kLO_typ);
     const double q_reg2 = q_reg * q_reg;
     const double p_max = sol.kg.edges.back();
 
+    // 2-scale WSampler for X (covers both low-w Fermi surface and w_LO phonon peaks!)
+    const double w0_lo_x = std::max(6.0 * kPi * sol.T_au, sol.EF_meV / kHaToMeV);
+    const double q0_lo_x = std::max(0.5 * sol.kF, 0.02 * kLO_typ);
     ExtSampler ext;
     ext.build(sol);
-    WSampler ws_f;
-    ws_f.build(sol.wg, w0_f);
+    WSampler ws_hi, ws_lo;
+    ws_hi.build(sol.wg, w0_f);
+    ws_lo.build(sol.wg, w0_lo_x);
 
     auto [gl_u, gl_wu] = gauss_legendre(10);
 
     RunningStat st_norm, st_lam, st_X, st_Y;
-    double sum_X_LL = 0.0, sum_X_LH = 0.0, sum_X_HH = 0.0;
-    double sum_Y_LL = 0.0, sum_Y_LH = 0.0, sum_Y_HH = 0.0;
+    RunningStat st_X_LL, st_X_LH, st_X_HH;
+    RunningStat st_Y_LL, st_Y_LH, st_Y_HH;
     SplitMix64 rng(seed);
     const double Z1 = ext.Z1;
     const double Z1_sq = Z1 * Z1;
     const double inv_2pi2 = 1.0 / (2.0 * kPi * kPi);
+    const double inv_4pi2 = 1.0 / (4.0 * kPi * kPi);
 
     // 1. Validate norm_mc and lam_gw_mc via exact ExtSampler
     int64_t n_chk = std::min<int64_t>(n_samples / 2, 120000);
@@ -1389,7 +1658,8 @@ VertexRes eval_vertex_mc(const ScgwSol& sol, int64_t n_samples, uint64_t seed, b
         st_lam.add(Z1_sq * sK * sKp * (-W_avg));
     }
 
-    // 2. Variance-controlled lobe-decomposed dlam_X and dlam_Y (2-component MIS on Y's wp!)
+    // 2. Variance-controlled lobe-decomposed dlam_X and dlam_Y
+    //    Y uses 2-component 3D MIS on P (centered at 0 AND at K-K') + 2-comp Cauchy MIS on wp!
     for (int64_t i = 0; i < n_samples; ++i) {
         double swK = 1.0, swKp = 1.0;
         size_t iK = ext.draw(rng, swK);
@@ -1409,8 +1679,9 @@ VertexRes eval_vertex_mc(const ScgwSol& sol, int64_t n_samples, uint64_t seed, b
             double KpxX = kp * sX, KpzX = kp * uX;
             double KsumX_x = KpxX, KsumX_z = Kz + KpzX;
             bool use_K = (rng.next_u64() & 1ULL) != 0ULL;
-            double q, jq;
-            sample_q_flat(rng.uniform01(), q0, q_max, q, jq);
+            bool use_qhi = (rng.next_u64() & 1ULL) != 0ULL;
+            double q, jq_dum;
+            sample_q_flat(rng.uniform01(), use_qhi ? q0 : q0_lo_x, q_max, q, jq_dum);
             double uq = 2.0 * rng.uniform01() - 1.0;
             double sq = std::sqrt(std::max(0.0, 1.0 - uq * uq));
             double phi = 2.0 * kPi * rng.uniform01();
@@ -1422,11 +1693,18 @@ VertexRes eval_vertex_mc(const ScgwSol& sol, int64_t n_samples, uint64_t seed, b
             double q2 = std::sqrt(std::max((Px - KpxX) * (Px - KpxX) + Py * Py + (Pz - KpzX) * (Pz - KpzX), q_reg2));
             double p_abs = std::sqrt(std::max(Px * Px + Py * Py + Pz * Pz, 1e-24));
             double p4_abs = std::sqrt(std::max((Px - KsumX_x) * (Px - KsumX_x) + Py * Py + (Pz - KsumX_z) * (Pz - KsumX_z), 1e-24));
-            double jw = 0.0;
-            double wp = ws_f.draw(rng, jw);
+            // 2-scale WSampler MIS draw: exact combined probability for signed frequency wp
+            double wp = 0.0, jw_dum = 0.0;
+            if (rng.next_u64() & 1ULL) wp = ws_hi.draw(rng, jw_dum);
+            else wp = ws_lo.draw(rng, jw_dum);
+            double wpa = std::abs(wp);
+            auto it_w = std::lower_bound(sol.wg.w.begin(), sol.wg.w.end(), wpa);
+            size_t iw_p = (it_w == sol.wg.w.end()) ? (sol.wg.w.size() - 1) : static_cast<size_t>(it_w - sol.wg.w.begin());
+            double p_mix_w = 0.5 * (ws_hi.prob[iw_p] + ws_lo.prob[iw_p]);
+            double jw = 2.0 * sol.wg.ww[iw_p] / std::max(p_mix_w, 1e-300);
             double v1 = std::abs(wk - wp), v2 = std::abs(wp - wkp);
-            double f1 = pdf_q_flat(q1, q0, q_max) / (q1 * q1);
-            double f2 = pdf_q_flat(q2, q0, q_max) / (q2 * q2);
+            double f1 = 0.5 * (pdf_q_flat(q1, q0, q_max) + pdf_q_flat(q1, q0_lo_x, q_max)) / (q1 * q1);
+            double f2 = 0.5 * (pdf_q_flat(q2, q0, q_max) + pdf_q_flat(q2, q0_lo_x, q_max)) / (q2 * q2);
             double w_mis = 1.0 / (0.5 * (f1 + f2) * q1 * q1 * q2 * q2);
             double q2W1 = sol.scr.eval_q2W(q1, v1, sol.no_phonon, sol.f_override);
             double q2W2 = sol.scr.eval_q2W(q2, v2, sol.no_phonon, sol.f_override);
@@ -1434,111 +1712,220 @@ VertexRes eval_vertex_mc(const ScgwSol& sol, int64_t n_samples, uint64_t seed, b
             auto G4 = eval_G_signed(sol, p4_abs, wp - wk - wkp);
             double val_X = Z1_sq * sK * sKp * inv_2pi2 * jw * q2W1 * q2W2 * w_mis * (GP * G4).real();
             st_X.add(val_X);
-            if (lK && lKp) sum_X_LL += val_X;
-            else if (!lK && !lKp) sum_X_HH += val_X;
-            else sum_X_LH += val_X;
+            if (lK && lKp) { st_X_LL.add(val_X); st_X_LH.add(0.0); st_X_HH.add(0.0); }
+            else if (!lK && !lKp) { st_X_LL.add(0.0); st_X_LH.add(0.0); st_X_HH.add(val_X); }
+            else { st_X_LL.add(0.0); st_X_LH.add(val_X); st_X_HH.add(0.0); }
         }
 
         // (B) End-vertex Y(K, K') = 2 W(K-K') Re int_P W(K-P) G(P) G(P-K+K')
-        //     Exact Coulomb uKK + 2-component continuous Cauchy MIS on wp (peaks at 0 and wk-wkp!)
+        //     Exact Coulomb uKK + 2-component 3D MIS on P (centered at 0 & K-K'!) + 2-comp Cauchy MIS on wp!
         {
             double uKK = 0.0, qKK = 0.0, jac_uKK_q2 = 0.0;
             sample_coulomb_u(rng.uniform01(), k, kp, q_reg2, uKK, qKK, jac_uKK_q2);
             double sKK = std::sqrt(std::max(0.0, 1.0 - uKK * uKK));
-            double Kdiff_x = -kp * sKK, Kdiff_z = k - kp * uKK;
+            // K = (0, 0, k), K' = (kp*sKK, 0, kp*uKK), Kdiff = K - K' = (-kp*sKK, 0, k - kp*uKK)
+            double Kpx = kp * sKK, Kpz = kp * uKK;
+            double Kdiff_x = -Kpx, Kdiff_z = k - Kpz;
             double dv = wk - wkp;
-            double p1, jp1_p2;
-            sample_p_xi(rng.uniform01(), sol.mu_eff, xi0, p_max, p1, jp1_p2);
-            bool peak_dv = (rng.next_u64() & 1ULL) != 0ULL;
-            double wp = peak_dv ? (dv + sample_cauchy_sym(rng.uniform01(), w0_f, w_max))
-                                : sample_cauchy_sym(rng.uniform01(), w0_f, w_max);
-            double p_wp = 0.5 * (pdf_cauchy_sym(wp, w0_f, w_max) + pdf_cauchy_sym(wp - dv, w0_f, w_max));
+
+            double w0_lo = std::max(6.0 * kPi * sol.T_au, sol.EF_meV / kHaToMeV);
+            double w0_hi = std::max(4.0 * kPi * sol.T_au, 0.35 * (kWLO_meV[1] / kHaToMeV));
+            double w0_pol = std::max(w0_hi * 4.0, std::abs(sol.Sig_re_kF0_meV) / kHaToMeV * 2.0);
+            double xi_lo = std::max(6.0 * kPi * sol.T_au, 0.8 * (sol.EF_meV / kHaToMeV) + 0.01 * (kWLO_meV[1] / kHaToMeV));
+            double mu_hi = std::max(sol.mu0, std::abs(sol.Sig_re_kF0_meV) / kHaToMeV);
+            double xi_hi = std::max(0.5 * mu_hi, 0.004);
+            bool use_A = (rng.next_u64() & 1ULL) != 0ULL;
+            double Px = 0.0, Py = 0.0, Pz = 0.0;
+            double p1 = 0.0, p2 = 0.0, q2_r = 0.0;
+            if (use_A) {
+                double jac_dum = 0.0, u2 = 0.0;
+                sample_p_xi_2s(rng, sol.mu0, xi_lo, mu_hi, xi_hi, p_max, p1);
+                sample_coulomb_u(rng.uniform01(), k, p1, q_reg2, u2, q2_r, jac_dum);
+                double s2 = std::sqrt(std::max(0.0, 1.0 - u2 * u2));
+                double phi = 2.0 * kPi * rng.uniform01();
+                Px = p1 * s2 * std::cos(phi); Py = p1 * s2 * std::sin(phi); Pz = p1 * u2;
+                double d2x = Px - Kdiff_x, d2z = Pz - Kdiff_z;
+                p2 = std::sqrt(std::max(d2x * d2x + Py * Py + d2z * d2z, 1e-24));
+                q2_r = std::sqrt(Px * Px + Py * Py + (Pz - k) * (Pz - k) + q_reg2);
+            } else {
+                // Sample P' = P - K + K' with z' axis along K' so |P' - K'| == |P - K|!
+                double jac_dum = 0.0, u2p = 0.0;
+                sample_p_xi_2s(rng, sol.mu0, xi_lo, mu_hi, xi_hi, p_max, p2);
+                sample_coulomb_u(rng.uniform01(), kp, p2, q_reg2, u2p, q2_r, jac_dum);
+                double s2p = std::sqrt(std::max(0.0, 1.0 - u2p * u2p));
+                double phi = 2.0 * kPi * rng.uniform01();
+                double a1 = p2 * s2p * std::cos(phi), a2 = p2 * s2p * std::sin(phi), a3 = p2 * u2p;
+                double Ppx = a1 * uKK + a3 * sKK;
+                double Ppy = a2;
+                double Ppz = -a1 * sKK + a3 * uKK;
+                Px = Ppx + Kdiff_x; Py = Ppy; Pz = Ppz + Kdiff_z;
+                p1 = std::sqrt(std::max(Px * Px + Py * Py + Pz * Pz, 1e-24));
+                q2_r = std::sqrt(Px * Px + Py * Py + (Pz - k) * (Pz - k) + q_reg2);
+            }
+            double gA = g_coulomb_p_xi_2s(k, p1, sol.mu0, xi_lo, mu_hi, xi_hi, p_max, q_reg2);
+            double gB = g_coulomb_p_xi_2s(kp, p2, sol.mu0, xi_lo, mu_hi, xi_hi, p_max, q_reg2);
+            double g_mix = 0.5 * (gA + gB);
+            double w_P = (g_mix > 1e-300) ? (inv_4pi2 / g_mix) : 0.0;
+
+            int ws_sel = static_cast<int>(rng.next_u64() % 6ULL);
+            double wp = 0.0;
+            if (ws_sel == 0) wp = sample_cauchy_sym(rng.uniform01(), w0_hi, w_max);
+            else if (ws_sel == 1) wp = dv + sample_cauchy_sym(rng.uniform01(), w0_hi, w_max);
+            else if (ws_sel == 2) wp = sample_cauchy_sym(rng.uniform01(), w0_lo, w_max);
+            else if (ws_sel == 3) wp = dv + sample_cauchy_sym(rng.uniform01(), w0_lo, w_max);
+            else if (ws_sel == 4) wp = sample_cauchy_sym(rng.uniform01(), w0_pol, w_max);
+            else wp = dv + sample_cauchy_sym(rng.uniform01(), w0_pol, w_max);
+            double p_wp = (pdf_cauchy_sym(wp, w0_hi, w_max) + pdf_cauchy_sym(wp - dv, w0_hi, w_max)
+                         + pdf_cauchy_sym(wp, w0_lo, w_max) + pdf_cauchy_sym(wp - dv, w0_lo, w_max)
+                         + pdf_cauchy_sym(wp, w0_pol, w_max) + pdf_cauchy_sym(wp - dv, w0_pol, w_max)) / 6.0;
             double jw = (p_wp > 1e-30) ? (1.0 / (2.0 * kPi * p_wp)) : 0.0;
-            double u2, q2, jac_u2_q2;
-            sample_coulomb_u(rng.uniform01(), k, p1, q_reg2, u2, q2, jac_u2_q2);
-            double s2 = std::sqrt(std::max(0.0, 1.0 - u2 * u2));
-            double phi = 2.0 * kPi * rng.uniform01();
-            double Px = p1 * s2 * std::cos(phi), Py = p1 * s2 * std::sin(phi), Pz = p1 * u2;
-            double p2_abs = std::sqrt(std::max((Px - Kdiff_x) * (Px - Kdiff_x) + Py * Py + (Pz - Kdiff_z) * (Pz - Kdiff_z), 1e-24));
             double v1 = std::abs(dv), v2 = std::abs(wk - wp);
             double q2W_ext = sol.scr.eval_q2W(qKK, v1, sol.no_phonon, sol.f_override);
-            double q2W2 = sol.scr.eval_q2W(q2, v2, sol.no_phonon, sol.f_override);
+            double q2W2 = sol.scr.eval_q2W(q2_r, v2, sol.no_phonon, sol.f_override);
             auto GP = eval_G_signed(sol, p1, wp);
-            auto G2 = eval_G_signed(sol, p2_abs, wp - dv);
+            auto G2 = eval_G_signed(sol, p2, wp - dv);
             double val_Y = Z1_sq * sK * sKp * 2.0 * (jac_uKK_q2 * q2W_ext)
-                         * (inv_2pi2 * jp1_p2 * jac_u2_q2 * jw * q2W2) * (GP * G2).real();
+                         * (w_P * jw * q2W2) * (GP * G2).real();
             st_Y.add(val_Y);
-            if (lK && lKp) sum_Y_LL += val_Y;
-            else if (!lK && !lKp) sum_Y_HH += val_Y;
-            else sum_Y_LH += val_Y;
+            if (lK && lKp) { st_Y_LL.add(val_Y); st_Y_LH.add(0.0); st_Y_HH.add(0.0); }
+            else if (!lK && !lKp) { st_Y_LL.add(0.0); st_Y_LH.add(0.0); st_Y_HH.add(val_Y); }
+            else { st_Y_LL.add(0.0); st_Y_LH.add(val_Y); st_Y_HH.add(0.0); }
         }
     }
 
-    // 3. Exact zero-T 3-mode polar Matsubara-residue Sigma_X^(2) on G_QP(Z=sol.Z_kF, mu=sol.EF)
-    double dmu_meV = 0.0, dmu_err = 0.0, z2_res = 0.0, z2_err = 0.0;
-    double dSig = 0.0, dSig_err = 0.0, dmu_lam = 0.0, dSigNet = 0.0, dSigNet_err = 0.0;
-    double e2k0 = 0.0, e2k0_err = 0.0;
-    if (!sol.no_phonon) {
-        double mu_eff_qp = sol.EF_meV / kHaToMeV;
-        int64_t n_sig = std::min<int64_t>(n_samples, 300000);
-        eval_sigma_x_residue(sol, n_sig, seed ^ 0x51A1ULL, std::max(sol.Z_kF, 1.0), mu_eff_qp, sol.f_override,
-                             dmu_meV, dmu_err, z2_res, z2_err, dSig, dSig_err, dmu_lam, dSigNet, dSigNet_err,
-                             e2k0, e2k0_err);
-    }
+    // 3. Screened finite-T crossed self-energy Sigma_X^(2) (DD + 0D + 00) with BOTH Z=Z_kF and Z=1.0 brackets!
+    double mu_eff_qp = sol.EF_meV / kHaToMeV;
+    int64_t n_sig = std::min<int64_t>(n_samples, 1600000);
+    int64_t n_sig_z1 = std::min<int64_t>(n_samples / 2, 200000);
+    SigmaXRes sx = eval_sigma_x_screened(sol, n_sig, seed ^ 0x51A1ULL, std::max(sol.Z_kF, 1.0),
+                                         mu_eff_qp, sol.f_override, sol.scr.active, true);
+    SigmaXRes sx_z1 = eval_sigma_x_screened(sol, n_sig_z1, seed ^ 0x51A2ULL, 1.0,
+                                            mu_eff_qp, sol.f_override, sol.scr.active, true);
 
     VertexRes r;
-    double inv_n = (n_samples > 0) ? (1.0 / static_cast<double>(n_samples)) : 0.0;
     r.norm_mc = st_norm.mean(); r.norm_err = st_norm.stderr();
     r.lam_gw_mc = st_lam.mean(); r.lam_gw_err = st_lam.stderr();
     r.dlam_X = st_X.mean(); r.dlam_X_err = st_X.stderr();
-    r.dlam_X_LL = sum_X_LL * inv_n; r.dlam_X_LH = sum_X_LH * inv_n; r.dlam_X_HH = sum_X_HH * inv_n;
+    r.dlam_X_LL = st_X_LL.mean(); r.dlam_X_LL_err = st_X_LL.stderr();
+    r.dlam_X_LH = st_X_LH.mean(); r.dlam_X_LH_err = st_X_LH.stderr();
+    r.dlam_X_HH = st_X_HH.mean(); r.dlam_X_HH_err = st_X_HH.stderr();
     r.dlam_Y = st_Y.mean(); r.dlam_Y_err = st_Y.stderr();
-    r.dlam_Y_LL = sum_Y_LL * inv_n; r.dlam_Y_LH = sum_Y_LH * inv_n; r.dlam_Y_HH = sum_Y_HH * inv_n;
-    r.dlam_Sigma = dSig; r.dlam_Sigma_err = dSig_err;
-    r.dlam_mu = dmu_lam;
-    r.dlam_Sigma_net = dSigNet; r.dlam_Sigma_net_err = dSigNet_err;
-    r.delta_mu_meV = dmu_meV; r.delta_mu_err_meV = dmu_err;
-    r.Z2_cross_res = z2_res; r.E2_cross_k0_meV = e2k0;
+    r.dlam_Y_LL = st_Y_LL.mean(); r.dlam_Y_LL_err = st_Y_LL.stderr();
+    r.dlam_Y_LH = st_Y_LH.mean(); r.dlam_Y_LH_err = st_Y_LH.stderr();
+    r.dlam_Y_HH = st_Y_HH.mean(); r.dlam_Y_HH_err = st_Y_HH.stderr();
+    r.dlam_Sigma = sx.dlam_Sigma; r.dlam_Sigma_err = sx.dlam_Sigma_err;
+    r.dlam_mu = sx.dlam_mu;
+    r.dlam_SigNet_DD = sx.dlam_SigNet_DD; r.dlam_SigNet_DD_err = sx.dlam_SigNet_DD_err;
+    r.dlam_SigNet_0D = sx.dlam_SigNet_0D; r.dlam_SigNet_0D_err = sx.dlam_SigNet_0D_err;
+    r.dlam_SigNet_00 = sx.dlam_SigNet_00; r.dlam_SigNet_00_err = sx.dlam_SigNet_00_err;
+    r.dlam_Sigma_net = sx.dlam_SigNet_tot; r.dlam_Sigma_net_err = sx.dlam_SigNet_tot_err;
+    r.dlam_SigNet_DD_R1 = sx.dlam_SigNet_DD_R1;
+    r.dlam_SigNet_0D_R1 = sx.dlam_SigNet_0D_R1;
+    r.dlam_SigNet_00_R1 = sx.dlam_SigNet_00_R1;
+    r.off_pole_dR_bound = sx.off_pole_dR_bound;
+    r.dlam_SigNet_Z1_DD = sx_z1.dlam_SigNet_DD;
+    r.dlam_SigNet_Z1_0D = sx_z1.dlam_SigNet_0D;
+    r.dlam_SigNet_Z1_00 = sx_z1.dlam_SigNet_00;
+    r.dlam_SigNet_Z1_tot = sx_z1.dlam_SigNet_tot;
+    r.dlam_SigNet_Z1_err = sx_z1.dlam_SigNet_tot_err;
+    r.delta_mu_meV = sx.delta_mu_meV; r.delta_mu_err_meV = sx.delta_mu_err_meV;
+    r.delta_mu_DD_meV = sx.delta_mu_DD_meV;
+    r.delta_mu_0D_meV = sx.delta_mu_0D_meV;
+    r.delta_mu_00_meV = sx.delta_mu_00_meV;
+    r.Z2_cross_res = sx.Z2_cross; r.E2_cross_k0_meV = sx.E2_cross_k0_meV;
     r.dlam_tot_XY_SigNet = r.dlam_X + r.dlam_Y + r.dlam_Sigma_net;
     r.dlam_tot_err = std::sqrt(r.dlam_X_err * r.dlam_X_err + r.dlam_Y_err * r.dlam_Y_err + r.dlam_Sigma_net_err * r.dlam_Sigma_net_err);
     return r;
 }
 
-int run_scgw_suite(const std::string& out_path, int64_t n_mc) {
-    struct Spec { double n_cm3; double T_K; const char* method; bool do_v; bool do_dT; };
+inline double err_avg2(double e1, double e2) { return 0.5 * std::sqrt(e1 * e1 + e2 * e2); }
+inline double err_ratio(double num, double enum_, double den, double eden) {
+    if (std::abs(den) < 1e-12) return 0.0;
+    double r = std::abs(num / den);
+    double rel_n = (std::abs(num) > 1e-12) ? (enum_ / num) : 0.0;
+    double rel_d = eden / den;
+    return r * std::sqrt(rel_n * rel_n + rel_d * rel_d);
+}
+
+void dump_vertex_json(std::ostream& out, const char* nm, const VertexRes& v) {
+    out << ",\n      \"" << nm << "\": {\"norm_mc\": " << v.norm_mc
+        << ", \"norm_err\": " << v.norm_err
+        << ", \"lam_gw_mc\": " << v.lam_gw_mc
+        << ", \"lam_gw_err\": " << v.lam_gw_err
+        << ", \"dlam_X\": " << v.dlam_X << ", \"dlam_X_err\": " << v.dlam_X_err
+        << ", \"dlam_X_LL\": " << v.dlam_X_LL << ", \"dlam_X_LL_err\": " << v.dlam_X_LL_err
+        << ", \"dlam_X_LH\": " << v.dlam_X_LH << ", \"dlam_X_LH_err\": " << v.dlam_X_LH_err
+        << ", \"dlam_X_HH\": " << v.dlam_X_HH << ", \"dlam_X_HH_err\": " << v.dlam_X_HH_err
+        << ", \"dlam_Y\": " << v.dlam_Y << ", \"dlam_Y_err\": " << v.dlam_Y_err
+        << ", \"dlam_Y_LL\": " << v.dlam_Y_LL << ", \"dlam_Y_LL_err\": " << v.dlam_Y_LL_err
+        << ", \"dlam_Y_LH\": " << v.dlam_Y_LH << ", \"dlam_Y_LH_err\": " << v.dlam_Y_LH_err
+        << ", \"dlam_Y_HH\": " << v.dlam_Y_HH << ", \"dlam_Y_HH_err\": " << v.dlam_Y_HH_err
+        << ", \"dlam_Sigma_res\": " << v.dlam_Sigma << ", \"dlam_Sigma_res_err\": " << v.dlam_Sigma_err
+        << ", \"dlam_mu_res\": " << v.dlam_mu << ", \"delta_mu_res_meV\": " << v.delta_mu_meV
+        << ", \"delta_mu_DD_meV\": " << v.delta_mu_DD_meV
+        << ", \"delta_mu_0D_meV\": " << v.delta_mu_0D_meV
+        << ", \"delta_mu_00_meV\": " << v.delta_mu_00_meV
+        << ", \"dlam_SigNet_DD\": " << v.dlam_SigNet_DD << ", \"dlam_SigNet_DD_err\": " << v.dlam_SigNet_DD_err
+        << ", \"dlam_SigNet_0D\": " << v.dlam_SigNet_0D << ", \"dlam_SigNet_0D_err\": " << v.dlam_SigNet_0D_err
+        << ", \"dlam_SigNet_00\": " << v.dlam_SigNet_00 << ", \"dlam_SigNet_00_err\": " << v.dlam_SigNet_00_err
+        << ", \"dlam_Sigma_net_res\": " << v.dlam_Sigma_net << ", \"dlam_Sigma_net_res_err\": " << v.dlam_Sigma_net_err
+        << ", \"dlam_SigNet_DD_R1\": " << v.dlam_SigNet_DD_R1
+        << ", \"dlam_SigNet_0D_R1\": " << v.dlam_SigNet_0D_R1
+        << ", \"dlam_SigNet_00_R1\": " << v.dlam_SigNet_00_R1
+        << ", \"off_pole_dR_bound\": " << v.off_pole_dR_bound
+        << ", \"dlam_SigNet_Z1_DD\": " << v.dlam_SigNet_Z1_DD
+        << ", \"dlam_SigNet_Z1_0D\": " << v.dlam_SigNet_Z1_0D
+        << ", \"dlam_SigNet_Z1_00\": " << v.dlam_SigNet_Z1_00
+        << ", \"dlam_SigNet_Z1_tot\": " << v.dlam_SigNet_Z1_tot
+        << ", \"dlam_SigNet_Z1_err\": " << v.dlam_SigNet_Z1_err
+        << ", \"Z2_cross_res\": " << v.Z2_cross_res << ", \"E2_cross_k0_meV\": " << v.E2_cross_k0_meV
+        << ", \"dlam_tot_XY_SigNet\": " << v.dlam_tot_XY_SigNet << ", \"dlam_tot_err\": " << v.dlam_tot_err << "}";
+}
+
+int run_scgw_suite(const std::string& out_path, int64_t n_mc, const std::string& subset = "all") {
+    struct Spec { double n_cm3; double T_K; const char* method; bool do_v; bool do_dT; int grp; };
     std::vector<Spec> specs = {
-        {1.0e16, 1.0, "G0W0", false, false},
-        {1.0e16, 1.0, "GW0",  false, false},
-        {1.0e16, 1.0, "scGW", true,  true},
-        {1.0e17, 1.0, "G0W0", false, false},
-        {1.0e17, 1.0, "GW0",  false, false},
-        {1.0e17, 1.0, "scGW", true,  true},
-        {1.0e17, 2.0, "scGW", true,  true},
-        {1.0e18, 1.0, "G0W0", false, false},
-        {1.0e18, 1.0, "scGW", true,  true},
-        {6.3e18, 1.0, "G0W0", false, false},
-        {6.3e18, 1.0, "GW0",  false, false},
-        {6.3e18, 1.0, "scGW", true,  true},
-        {6.3e18, 3.5, "scGW", true,  true},
-        {1.0e20, 1.0, "G0W0", false, false},
-        {1.0e20, 1.0, "scGW", true,  true},
-        {1.0e21, 1.0, "scGW", true,  false},
-        {1.0e22, 1.0, "scGW", false, false},
-        {1.0e17, 1.0, "G0W0_nophonon", false, false},
-        {1.0e17, 1.0, "scGW_nophonon", true,  false},
-        {1.0e17, 1.0, "G0V",  false, false},
-        {1.0e17, 1.0, "GV",   true,  true},
+        {1.0e16, 1.0, "G0W0", false, false, 0},
+        {1.0e16, 1.0, "GW0",  true,  false, 0},
+        {1.0e16, 1.0, "scGW", true,  true,  1},
+        {1.0e17, 1.0, "G0W0", false, false, 0},
+        {1.0e17, 1.0, "GW0",  true,  false, 0},
+        {1.0e17, 1.0, "scGW", true,  true,  1},
+        {1.0e17, 2.0, "scGW", true,  true,  2},
+        {1.0e18, 1.0, "G0W0", false, false, 0},
+        {1.0e18, 1.0, "GW0",  true,  false, 0},
+        {1.0e18, 1.0, "scGW", true,  true,  2},
+        {6.3e18, 1.0, "G0W0", false, false, 0},
+        {6.3e18, 1.0, "GW0",  true,  false, 0},
+        {6.3e18, 1.0, "scGW", true,  true,  3},
+        {6.3e18, 3.5, "scGW", true,  true,  3},
+        {1.0e20, 1.0, "G0W0", false, false, 0},
+        {1.0e20, 1.0, "GW0",  true,  false, 0},
+        {1.0e20, 1.0, "scGW", true,  true,  4},
+        {1.0e21, 1.0, "GW0",  false, false, 0},
+        {1.0e21, 1.0, "scGW", true,  false, 4},
+        {1.0e22, 1.0, "GW0",  false, false, 0},
+        {1.0e22, 1.0, "scGW", false, false, 4},
+        {1.0e17, 1.0, "G0W0_nophonon", false, false, 0},
+        {1.0e17, 1.0, "scGW_nophonon", true,  false, 4},
+        {1.0e17, 1.0, "G0V",  false, false, 0},
+        {1.0e17, 1.0, "GV",   true,  true,  0},
     };
 
     std::ofstream out(out_path);
     out << std::setprecision(10);
-    out << "{\n  \"mode\": \"scgw_suite_direct_freq\",\n  \"n_mc\": " << n_mc << ",\n  \"runs\": [\n";
+    out << "{\n  \"mode\": \"scgw_suite_direct_freq\",\n  \"n_mc\": " << n_mc
+        << ",\n  \"mu_convention\": \"luttinger_pinning_mu0_plus_Sr_kF_w0\",\n  \"runs\": [\n";
+    bool first = true;
     for (size_t i = 0; i < specs.size(); ++i) {
         const auto& sp = specs[i];
+        if (subset == "gw_fast" && sp.grp != 0) continue;
+        if (subset == "scgw_1" && sp.grp != 1) continue;
+        if (subset == "scgw_2" && sp.grp != 2) continue;
+        if (subset == "scgw_3" && sp.grp != 3) continue;
+        if (subset == "scgw_4" && sp.grp != 4) continue;
         SolveCfg cfg;
         cfg.n_cm3 = sp.n_cm3; cfg.T_K = sp.T_K; cfg.method = sp.method;
-        cfg.n_per_k = 8; cfg.n_ex_w = 10; cfg.n_seg_w = 10; cfg.n_gl_w = 4;
-        cfg.max_scf = 40; cfg.lanczos_steps = 36;
         ScgwSol sol = solve_scgw(cfg);
         double dlam_dT = 0.0;
         if (sp.do_dT) {
@@ -1552,7 +1939,8 @@ int run_scgw_suite(const std::string& out_path, int64_t n_mc) {
             v1 = eval_vertex_mc(sol, n_mc, 0x22370001ULL + i, !is_np && sol.scr.active && sp.n_cm3 >= 1e17);
             v2 = eval_vertex_mc(sol, n_mc, 0x22379901ULL + i, !is_np && sol.scr.active && sp.n_cm3 >= 1e17);
         }
-        if (i > 0) out << ",\n";
+        if (!first) out << ",\n";
+        first = false;
         out << "    {\n";
         out << "      \"n_cm3\": " << sp.n_cm3 << ", \"T_K\": " << sp.T_K
             << ", \"method\": \"" << sp.method << "\",\n";
@@ -1564,58 +1952,73 @@ int run_scgw_suite(const std::string& out_path, int64_t n_mc) {
             << ", \"scf_res\": " << sol.scf_res << ", \"n_FS_cross\": " << sol.n_FS_cross
             << ", \"Nk\": " << sol.kg.k.size() << ", \"Nw\": " << sol.wg.w.size();
         if (sp.do_v) {
-            double dx = 0.5 * (v1.dlam_X + v2.dlam_X);
-            double dx_ll = 0.5 * (v1.dlam_X_LL + v2.dlam_X_LL);
-            double dx_lh = 0.5 * (v1.dlam_X_LH + v2.dlam_X_LH);
-            double dx_hh = 0.5 * (v1.dlam_X_HH + v2.dlam_X_HH);
-            double dy = 0.5 * (v1.dlam_Y + v2.dlam_Y);
-            double dy_ll = 0.5 * (v1.dlam_Y_LL + v2.dlam_Y_LL);
-            double dy_lh = 0.5 * (v1.dlam_Y_LH + v2.dlam_Y_LH);
-            double dy_hh = 0.5 * (v1.dlam_Y_HH + v2.dlam_Y_HH);
+            double dx = 0.5 * (v1.dlam_X + v2.dlam_X), dx_e = err_avg2(v1.dlam_X_err, v2.dlam_X_err);
+            double dx_ll = 0.5 * (v1.dlam_X_LL + v2.dlam_X_LL), dx_ll_e = err_avg2(v1.dlam_X_LL_err, v2.dlam_X_LL_err);
+            double dx_lh = 0.5 * (v1.dlam_X_LH + v2.dlam_X_LH), dx_lh_e = err_avg2(v1.dlam_X_LH_err, v2.dlam_X_LH_err);
+            double dx_hh = 0.5 * (v1.dlam_X_HH + v2.dlam_X_HH), dx_hh_e = err_avg2(v1.dlam_X_HH_err, v2.dlam_X_HH_err);
+            double dy = 0.5 * (v1.dlam_Y + v2.dlam_Y), dy_e = err_avg2(v1.dlam_Y_err, v2.dlam_Y_err);
+            double dy_ll = 0.5 * (v1.dlam_Y_LL + v2.dlam_Y_LL), dy_ll_e = err_avg2(v1.dlam_Y_LL_err, v2.dlam_Y_LL_err);
+            double dy_lh = 0.5 * (v1.dlam_Y_LH + v2.dlam_Y_LH), dy_lh_e = err_avg2(v1.dlam_Y_LH_err, v2.dlam_Y_LH_err);
+            double dy_hh = 0.5 * (v1.dlam_Y_HH + v2.dlam_Y_HH), dy_hh_e = err_avg2(v1.dlam_Y_HH_err, v2.dlam_Y_HH_err);
             double ds = 0.5 * (v1.dlam_Sigma + v2.dlam_Sigma);
             double dm = 0.5 * (v1.dlam_mu + v2.dlam_mu);
-            double dsn = 0.5 * (v1.dlam_Sigma_net + v2.dlam_Sigma_net);
+            double dsn_dd = 0.5 * (v1.dlam_SigNet_DD + v2.dlam_SigNet_DD), dsn_dd_e = err_avg2(v1.dlam_SigNet_DD_err, v2.dlam_SigNet_DD_err);
+            double dsn_0d = 0.5 * (v1.dlam_SigNet_0D + v2.dlam_SigNet_0D), dsn_0d_e = err_avg2(v1.dlam_SigNet_0D_err, v2.dlam_SigNet_0D_err);
+            double dsn_00 = 0.5 * (v1.dlam_SigNet_00 + v2.dlam_SigNet_00), dsn_00_e = err_avg2(v1.dlam_SigNet_00_err, v2.dlam_SigNet_00_err);
+            double dsn = dsn_dd + dsn_0d + dsn_00;
+            // Exact correlated stderr across unified (q1, q2) draws (DD, 0D, 00 are ~99% anti-correlated)
+            double dsn_e = err_avg2(v1.dlam_Sigma_net_err, v2.dlam_Sigma_net_err);
+            double dsn_z1 = 0.5 * (v1.dlam_SigNet_Z1_tot + v2.dlam_SigNet_Z1_tot);
+            double dsn_z1_e = err_avg2(v1.dlam_SigNet_Z1_err, v2.dlam_SigNet_Z1_err);
+            double dsn_dd_r1 = 0.5 * (v1.dlam_SigNet_DD_R1 + v2.dlam_SigNet_DD_R1);
+            double dsn_0d_r1 = 0.5 * (v1.dlam_SigNet_0D_R1 + v2.dlam_SigNet_0D_R1);
+            double dsn_00_r1 = 0.5 * (v1.dlam_SigNet_00_R1 + v2.dlam_SigNet_00_R1);
+            double op_bnd = 0.5 * (v1.off_pole_dR_bound + v2.off_pole_dR_bound);
             double dt = dx + dy + dsn;
+            double dt_e = std::sqrt(dx_e * dx_e + dy_e * dy_e + dsn_e * dsn_e);
             double dT_est = (std::abs(dlam_dT) > 1e-6) ? (-dt / dlam_dT) : 0.0;
-            auto dump_v = [&](const char* nm, const VertexRes& v) {
-                out << ",\n      \"" << nm << "\": {\"norm_mc\": " << v.norm_mc
-                    << ", \"norm_err\": " << v.norm_err
-                    << ", \"lam_gw_mc\": " << v.lam_gw_mc
-                    << ", \"lam_gw_err\": " << v.lam_gw_err
-                    << ", \"dlam_X\": " << v.dlam_X << ", \"dlam_X_err\": " << v.dlam_X_err
-                    << ", \"dlam_X_LL\": " << v.dlam_X_LL << ", \"dlam_X_LH\": " << v.dlam_X_LH << ", \"dlam_X_HH\": " << v.dlam_X_HH
-                    << ", \"dlam_Y\": " << v.dlam_Y << ", \"dlam_Y_err\": " << v.dlam_Y_err
-                    << ", \"dlam_Y_LL\": " << v.dlam_Y_LL << ", \"dlam_Y_LH\": " << v.dlam_Y_LH << ", \"dlam_Y_HH\": " << v.dlam_Y_HH
-                    << ", \"dlam_Sigma_res\": " << v.dlam_Sigma << ", \"dlam_Sigma_res_err\": " << v.dlam_Sigma_err
-                    << ", \"dlam_mu_res\": " << v.dlam_mu << ", \"delta_mu_res_meV\": " << v.delta_mu_meV
-                    << ", \"dlam_Sigma_net_res\": " << v.dlam_Sigma_net << ", \"dlam_Sigma_net_res_err\": " << v.dlam_Sigma_net_err
-                    << ", \"Z2_cross_res\": " << v.Z2_cross_res << ", \"E2_cross_k0_meV\": " << v.E2_cross_k0_meV
-                    << ", \"dlam_tot_XY_SigNet\": " << v.dlam_tot_XY_SigNet << ", \"dlam_tot_err\": " << v.dlam_tot_err << "}";
-            };
-            dump_v("vertex_seed1", v1);
-            dump_v("vertex_seed2", v2);
-            out << ",\n      \"vertex_avg\": {\"dlam_X\": " << dx
-                << ", \"dlam_X_LL\": " << dx_ll << ", \"dlam_X_LH\": " << dx_lh << ", \"dlam_X_HH\": " << dx_hh
-                << ", \"dlam_Y\": " << dy
-                << ", \"dlam_Y_LL\": " << dy_ll << ", \"dlam_Y_LH\": " << dy_lh << ", \"dlam_Y_HH\": " << dy_hh
+            double xy_lh = dx_lh + dy_lh, xy_lh_e = std::sqrt(dx_lh_e * dx_lh_e + dy_lh_e * dy_lh_e);
+            double xy_ll = dx_ll + dy_ll, xy_ll_e = std::sqrt(dx_ll_e * dx_ll_e + dy_ll_e * dy_ll_e);
+            double neg_lh_over_ll = (std::abs(xy_ll) > 1e-12) ? (-xy_lh / xy_ll) : 0.0;
+            double neg_lh_over_ll_err = err_ratio(xy_lh, xy_lh_e, xy_ll, xy_ll_e);
+            dump_vertex_json(out, "vertex_seed1", v1);
+            dump_vertex_json(out, "vertex_seed2", v2);
+            out << ",\n      \"vertex_avg\": {\"dlam_X\": " << dx << ", \"dlam_X_err\": " << dx_e
+                << ", \"dlam_X_LL\": " << dx_ll << ", \"dlam_X_LL_err\": " << dx_ll_e
+                << ", \"dlam_X_LH\": " << dx_lh << ", \"dlam_X_LH_err\": " << dx_lh_e
+                << ", \"dlam_X_HH\": " << dx_hh << ", \"dlam_X_HH_err\": " << dx_hh_e
+                << ", \"dlam_Y\": " << dy << ", \"dlam_Y_err\": " << dy_e
+                << ", \"dlam_Y_LL\": " << dy_ll << ", \"dlam_Y_LL_err\": " << dy_ll_e
+                << ", \"dlam_Y_LH\": " << dy_lh << ", \"dlam_Y_LH_err\": " << dy_lh_e
+                << ", \"dlam_Y_HH\": " << dy_hh << ", \"dlam_Y_HH_err\": " << dy_hh_e
+                << ", \"neg_LH_over_LL\": " << neg_lh_over_ll << ", \"neg_LH_over_LL_err\": " << neg_lh_over_ll_err
                 << ", \"dlam_Sigma_res\": " << ds << ", \"dlam_mu_res\": " << dm
-                << ", \"dlam_Sigma_net_res\": " << dsn
-                << ", \"sigma_res_regime\": \"" << (sol.EF_meV < 0.25 * kWLO_meV[0] ? "antiadiabatic_valid" : "particle_sector_approx") << "\""
+                << ", \"dlam_SigNet_DD\": " << dsn_dd << ", \"dlam_SigNet_DD_err\": " << dsn_dd_e
+                << ", \"dlam_SigNet_0D\": " << dsn_0d << ", \"dlam_SigNet_0D_err\": " << dsn_0d_e
+                << ", \"dlam_SigNet_00\": " << dsn_00 << ", \"dlam_SigNet_00_err\": " << dsn_00_e
+                << ", \"dlam_Sigma_net_res\": " << dsn << ", \"dlam_Sigma_net_res_err\": " << dsn_e
+                << ", \"dlam_SigNet_DD_R1\": " << dsn_dd_r1
+                << ", \"dlam_SigNet_0D_R1\": " << dsn_0d_r1
+                << ", \"dlam_SigNet_00_R1\": " << dsn_00_r1
+                << ", \"off_pole_dR_bound\": " << op_bnd
+                << ", \"dlam_SigNet_Z1_tot\": " << dsn_z1 << ", \"dlam_SigNet_Z1_err\": " << dsn_z1_e
+                << ", \"sigma_screened_model\": \"W_pole_RPA_DD_0D_00_Z_bracket\""
                 << ", \"dlam_Pi_status\": \"open_heavy_tail_6D_MC\""
-                << ", \"dlam_tot_XY_SigNet\": " << dt << ", \"dT_lin_K\": " << dT_est << "}";
+                << ", \"dlam_tot_XY_SigNet\": " << dt << ", \"dlam_tot_err\": " << dt_e
+                << ", \"dT_lin_K\": " << dT_est << "}";
         }
         out << "\n    }";
         std::cout << "[" << sp.method << " n=" << sp.n_cm3 << " T=" << sp.T_K << "K] "
                   << "lam=" << sol.lambda << " Z=" << sol.Z_kF << " node=" << sol.gap_node_meV
                   << " nFS=" << sol.n_FS_cross << " res=" << sol.scf_res;
         if (sp.do_v) {
-            std::cout << " | norm=" << v1.norm_mc << " lamMC=" << v1.lam_gw_mc
-                      << " dX=" << 0.5 * (v1.dlam_X + v2.dlam_X) << " (LL=" << 0.5*(v1.dlam_X_LL+v2.dlam_X_LL)
-                      << " LH=" << 0.5*(v1.dlam_X_LH+v2.dlam_X_LH) << ")"
-                      << " dY=" << 0.5 * (v1.dlam_Y + v2.dlam_Y) << " (LL=" << 0.5*(v1.dlam_Y_LL+v2.dlam_Y_LL)
-                      << " LH=" << 0.5*(v1.dlam_Y_LH+v2.dlam_Y_LH) << ")"
-                      << " dSigNet=" << 0.5 * (v1.dlam_Sigma_net + v2.dlam_Sigma_net)
-                      << " dmu=" << 0.5 * (v1.delta_mu_meV + v2.delta_mu_meV) << "meV";
+            std::cout << " | dX=" << 0.5*(v1.dlam_X+v2.dlam_X) << "+/-" << err_avg2(v1.dlam_X_err, v2.dlam_X_err)
+                      << " dY=" << 0.5*(v1.dlam_Y+v2.dlam_Y) << "+/-" << err_avg2(v1.dlam_Y_err, v2.dlam_Y_err)
+                      << " (Y_LH=" << 0.5*(v1.dlam_Y_LH+v2.dlam_Y_LH) << "+/-" << err_avg2(v1.dlam_Y_LH_err, v2.dlam_Y_LH_err) << ")"
+                      << " Sig(DD/0D/00)=" << 0.5*(v1.dlam_SigNet_DD+v2.dlam_SigNet_DD)
+                      << "/" << 0.5*(v1.dlam_SigNet_0D+v2.dlam_SigNet_0D)
+                      << "/" << 0.5*(v1.dlam_SigNet_00+v2.dlam_SigNet_00)
+                      << " [Z1=" << 0.5*(v1.dlam_SigNet_Z1_tot+v2.dlam_SigNet_Z1_tot) << "]";
         }
         std::cout << "\n" << std::flush;
     }
@@ -1623,46 +2026,80 @@ int run_scgw_suite(const std::string& out_path, int64_t n_mc) {
     return 0;
 }
 
-int run_finite_f(const std::string& out_path, int64_t n_mc) {
+int run_finite_f(const std::string& out_path, int64_t n_mc, size_t i_lo = 0, size_t i_hi = 12) {
     const std::vector<double> f_vals = {0.0, 2.68609469e-4, 1e-3, 1e-2, 0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.75, 0.80};
     std::ofstream out(out_path);
     out << std::setprecision(10);
-    out << "{\n  \"mode\": \"finite_f\",\n  \"n_cm3\": 1e16,\n  \"T_K\": 1.0,\n  \"rows\": [\n";
-    for (size_t i = 0; i < f_vals.size(); ++i) {
+    out << "{\n  \"mode\": \"finite_f\",\n  \"n_cm3\": 1e16,\n  \"T_K\": 1.0,\n  \"n_mc_per_seed\": "
+        << n_mc << ",\n  \"n_seeds\": 2,\n  \"rows\": [\n";
+    bool first = true;
+    for (size_t i = i_lo; i < std::min(i_hi, f_vals.size()); ++i) {
         double fv = f_vals[i];
         SolveCfg c0; c0.n_cm3 = 1e16; c0.T_K = 1.0; c0.method = "G0V"; c0.f_override = fv;
         SolveCfg c1 = c0; c1.method = "GV";
         ScgwSol s0 = solve_scgw(c0);
         ScgwSol s1 = solve_scgw(c1);
-        VertexRes vr = eval_vertex_mc(s1, n_mc, 0xF00001ULL + i, false);
-        if (i > 0) out << ",\n";
+        VertexRes v1 = eval_vertex_mc(s1, n_mc, 0xF00001ULL + i, false);
+        VertexRes v2 = eval_vertex_mc(s1, n_mc, 0xF09901ULL + i, false);
+        double dx = 0.5 * (v1.dlam_X + v2.dlam_X), dx_e = err_avg2(v1.dlam_X_err, v2.dlam_X_err);
+        double dx_ll = 0.5 * (v1.dlam_X_LL + v2.dlam_X_LL), dx_ll_e = err_avg2(v1.dlam_X_LL_err, v2.dlam_X_LL_err);
+        double dx_lh = 0.5 * (v1.dlam_X_LH + v2.dlam_X_LH), dx_lh_e = err_avg2(v1.dlam_X_LH_err, v2.dlam_X_LH_err);
+        double dx_hh = 0.5 * (v1.dlam_X_HH + v2.dlam_X_HH), dx_hh_e = err_avg2(v1.dlam_X_HH_err, v2.dlam_X_HH_err);
+        double dy = 0.5 * (v1.dlam_Y + v2.dlam_Y), dy_e = err_avg2(v1.dlam_Y_err, v2.dlam_Y_err);
+        double dy_ll = 0.5 * (v1.dlam_Y_LL + v2.dlam_Y_LL), dy_ll_e = err_avg2(v1.dlam_Y_LL_err, v2.dlam_Y_LL_err);
+        double dy_lh = 0.5 * (v1.dlam_Y_LH + v2.dlam_Y_LH), dy_lh_e = err_avg2(v1.dlam_Y_LH_err, v2.dlam_Y_LH_err);
+        double dy_hh = 0.5 * (v1.dlam_Y_HH + v2.dlam_Y_HH), dy_hh_e = err_avg2(v1.dlam_Y_HH_err, v2.dlam_Y_HH_err);
+        double dsn_dd = 0.5 * (v1.dlam_SigNet_DD + v2.dlam_SigNet_DD), dsn_dd_e = err_avg2(v1.dlam_SigNet_DD_err, v2.dlam_SigNet_DD_err);
+        double dsn_0d = 0.5 * (v1.dlam_SigNet_0D + v2.dlam_SigNet_0D), dsn_0d_e = err_avg2(v1.dlam_SigNet_0D_err, v2.dlam_SigNet_0D_err);
+        double dsn_00 = 0.5 * (v1.dlam_SigNet_00 + v2.dlam_SigNet_00), dsn_00_e = err_avg2(v1.dlam_SigNet_00_err, v2.dlam_SigNet_00_err);
+        double dsn = dsn_dd + dsn_0d + dsn_00;
+        double dsn_e = std::sqrt(dsn_dd_e * dsn_dd_e + dsn_0d_e * dsn_0d_e + dsn_00_e * dsn_00_e);
+        double dmu = 0.5 * (v1.delta_mu_meV + v2.delta_mu_meV);
+        double dt = dx + dy + dsn;
+        double dt_e = std::sqrt(dx_e * dx_e + dy_e * dy_e + dsn_e * dsn_e);
+        double xy_lh = dx_lh + dy_lh, xy_lh_e = std::sqrt(dx_lh_e * dx_lh_e + dy_lh_e * dy_lh_e);
+        double xy_ll = dx_ll + dy_ll, xy_ll_e = std::sqrt(dx_ll_e * dx_ll_e + dy_ll_e * dy_ll_e);
+        double neg_lh_ll = (std::abs(xy_ll) > 1e-12) ? (-xy_lh / xy_ll) : 0.0;
+        double neg_lh_ll_e = err_ratio(xy_lh, xy_lh_e, xy_ll, xy_ll_e);
+        if (!first) out << ",\n";
+        first = false;
         out << "    {\"f_lst\": " << fv << ", \"f_PC\": " << (1.0 / std::max(1.0 - fv, 1e-12))
             << ", \"lam_G0V\": " << s0.lambda << ", \"lam_GV\": " << s1.lambda
             << ", \"Z_kF_GV\": " << s1.Z_kF << ", \"gap_node_meV\": " << s1.gap_node_meV
-            << ", \"dlam_X\": " << vr.dlam_X << ", \"dlam_X_err\": " << vr.dlam_X_err
-            << ", \"dlam_X_LL\": " << vr.dlam_X_LL << ", \"dlam_X_LH\": " << vr.dlam_X_LH
-            << ", \"dlam_Y\": " << vr.dlam_Y << ", \"dlam_Y_err\": " << vr.dlam_Y_err
-            << ", \"dlam_Y_LL\": " << vr.dlam_Y_LL << ", \"dlam_Y_LH\": " << vr.dlam_Y_LH
-            << ", \"dlam_Sigma_net_res\": " << vr.dlam_Sigma_net << ", \"dlam_Sigma_net_res_err\": " << vr.dlam_Sigma_net_err
-            << ", \"delta_mu_res_meV\": " << vr.delta_mu_meV
-            << ", \"dlam_tot_XY_SigNet\": " << vr.dlam_tot_XY_SigNet
-            << ", \"lam_GV_plus_O2\": " << (s1.lambda + vr.dlam_tot_XY_SigNet) << "}";
+            << ", \"dlam_X\": " << dx << ", \"dlam_X_err\": " << dx_e
+            << ", \"dlam_X_LL\": " << dx_ll << ", \"dlam_X_LL_err\": " << dx_ll_e
+            << ", \"dlam_X_LH\": " << dx_lh << ", \"dlam_X_LH_err\": " << dx_lh_e
+            << ", \"dlam_X_HH\": " << dx_hh << ", \"dlam_X_HH_err\": " << dx_hh_e
+            << ", \"dlam_Y\": " << dy << ", \"dlam_Y_err\": " << dy_e
+            << ", \"dlam_Y_LL\": " << dy_ll << ", \"dlam_Y_LL_err\": " << dy_ll_e
+            << ", \"dlam_Y_LH\": " << dy_lh << ", \"dlam_Y_LH_err\": " << dy_lh_e
+            << ", \"dlam_Y_HH\": " << dy_hh << ", \"dlam_Y_HH_err\": " << dy_hh_e
+            << ", \"neg_LH_over_LL\": " << neg_lh_ll << ", \"neg_LH_over_LL_err\": " << neg_lh_ll_e
+            << ", \"dlam_SigNet_DD\": " << dsn_dd << ", \"dlam_SigNet_DD_err\": " << dsn_dd_e
+            << ", \"dlam_SigNet_0D\": " << dsn_0d << ", \"dlam_SigNet_0D_err\": " << dsn_0d_e
+            << ", \"dlam_SigNet_00\": " << dsn_00 << ", \"dlam_SigNet_00_err\": " << dsn_00_e
+            << ", \"dlam_Sigma_net_res\": " << dsn << ", \"dlam_Sigma_net_res_err\": " << dsn_e
+            << ", \"dlam_SigNet_Z1_tot\": " << 0.5 * (v1.dlam_SigNet_Z1_tot + v2.dlam_SigNet_Z1_tot)
+            << ", \"delta_mu_res_meV\": " << dmu
+            << ", \"dlam_tot_XY_SigNet\": " << dt << ", \"dlam_tot_err\": " << dt_e
+            << ", \"lam_GV_plus_O2\": " << (s1.lambda + dt) << "}";
         std::cout << "[f=" << fv << "] G0V=" << s0.lambda << " GV=" << s1.lambda
-                  << " dX=" << vr.dlam_X << " dY=" << vr.dlam_Y << " dSigNet=" << vr.dlam_Sigma_net
-                  << " GV+O2=" << (s1.lambda + vr.dlam_tot_XY_SigNet) << "\n" << std::flush;
+                  << " dX=" << dx << "+/-" << dx_e << " dY=" << dy << "+/-" << dy_e
+                  << " Y_LH=" << dy_lh << "+/-" << dy_lh_e
+                  << " SigNet=" << dsn << " (DD=" << dsn_dd << " 0D=" << dsn_0d << " 00=" << dsn_00 << ")\n" << std::flush;
     }
     out << "\n  ]\n}\n";
     return 0;
 }
 
 int run_convergence(const std::string& out_path) {
-    struct GSpec { const char* name; int n_per_k; int n_ex; int n_seg; int n_gl; };
+    struct GSpec { const char* name; int n_per_k; int n_ex; int n_seg; int n_gl; double kmax_lo; double wmax_ev; };
     std::vector<GSpec> gs = {
-        {"L1e6_pps8_nq100",  6,  8,  8, 4},
-        {"L1e6_pps12_nq160", 8, 10, 10, 4},
-        {"L1e6_pps16_nq220", 12, 14, 12, 5},
-        {"L1e5_pps12_nq160", 8, 10,  8, 4},
-        {"L1e7_pps12_nq160", 10, 12, 12, 5},
+        {"kmax25_np4_w300", 4, 10, 14, 4, 25.0, 300.0},
+        {"kmax40_np5_w400", 5, 12, 18, 5, 40.0, 400.0},
+        {"kmax60_np7_w600", 7, 14, 22, 5, 60.0, 600.0},
+        {"kmax40_np5_w200", 5, 10, 14, 5, 40.0, 200.0},
+        {"kmax40_np5_w800", 5, 12, 22, 5, 40.0, 800.0},
     };
     std::ofstream out(out_path);
     out << std::setprecision(12);
@@ -1671,6 +2108,7 @@ int run_convergence(const std::string& out_path) {
         SolveCfg cfg;
         cfg.n_cm3 = 1e17; cfg.T_K = 1.0; cfg.method = "scGW";
         cfg.n_per_k = gs[i].n_per_k; cfg.n_ex_w = gs[i].n_ex; cfg.n_seg_w = gs[i].n_seg; cfg.n_gl_w = gs[i].n_gl;
+        cfg.kmax_lo = gs[i].kmax_lo; cfg.wmax_ev = gs[i].wmax_ev;
         ScgwSol sol = solve_scgw(cfg);
         if (i > 0) out << ",\n";
         out << "    {\"label\": \"" << gs[i].name << "\", \"Nk\": " << sol.kg.k.size()
@@ -1689,11 +2127,15 @@ int run_convergence(const std::string& out_path) {
         out << "    {\"n_mc\": " << nlist[i]
             << ", \"dlam_X\": " << vr.dlam_X << ", \"dlam_X_err\": " << vr.dlam_X_err
             << ", \"dlam_Y\": " << vr.dlam_Y << ", \"dlam_Y_err\": " << vr.dlam_Y_err
+            << ", \"dlam_Y_LH\": " << vr.dlam_Y_LH << ", \"dlam_Y_LH_err\": " << vr.dlam_Y_LH_err
+            << ", \"dlam_SigNet_DD\": " << vr.dlam_SigNet_DD << ", \"dlam_SigNet_DD_err\": " << vr.dlam_SigNet_DD_err
+            << ", \"dlam_SigNet_0D\": " << vr.dlam_SigNet_0D << ", \"dlam_SigNet_0D_err\": " << vr.dlam_SigNet_0D_err
+            << ", \"dlam_SigNet_00\": " << vr.dlam_SigNet_00 << ", \"dlam_SigNet_00_err\": " << vr.dlam_SigNet_00_err
             << ", \"dlam_Sigma_net_res\": " << vr.dlam_Sigma_net << ", \"dlam_Sigma_net_res_err\": " << vr.dlam_Sigma_net_err
             << ", \"norm_mc\": " << vr.norm_mc << ", \"lam_gw_mc\": " << vr.lam_gw_mc << "}";
-        std::cout << "[mc N=" << nlist[i] << "] norm=" << vr.norm_mc << " lamMC=" << vr.lam_gw_mc
-                  << " (exact " << sm.lambda << ") dX=" << vr.dlam_X << "+/-" << vr.dlam_X_err
+        std::cout << "[mc N=" << nlist[i] << "] dX=" << vr.dlam_X << "+/-" << vr.dlam_X_err
                   << " dY=" << vr.dlam_Y << "+/-" << vr.dlam_Y_err
+                  << " Y_LH=" << vr.dlam_Y_LH << "+/-" << vr.dlam_Y_LH_err
                   << " dSigNet=" << vr.dlam_Sigma_net << "+/-" << vr.dlam_Sigma_net_err << "\n" << std::flush;
     }
     out << "\n  ]\n}\n";
@@ -1705,41 +2147,56 @@ int run_convergence(const std::string& out_path) {
 int main(int argc, char** argv) {
     try {
         if (argc < 3) {
-            std::cerr << "Usage: scgw_vertex_freq <scgw|finite_f|convergence> <out_json> [n_mc]\n";
+            std::cerr << "Usage: scgw_vertex_freq <smoke|scgw|scgw_low|scgw_high|finite_f|convergence> <out_json> [n_mc]\n";
             return 1;
         }
         std::string mode = argv[1];
         std::string out_path = argv[2];
         int64_t n_mc = (argc >= 4) ? std::stoll(argv[3]) : 600000;
         if (mode == "smoke") {
+            // Check exact S00/S10/S11 finite-T sanity (f=0 limit matches polaron)
+            double b_t = 100.0, w_t = 0.01, e1 = 0.2, e2 = 0.3, e12 = 0.5, w1 = 0.8, w2 = 1.1;
+            auto s11 = eval_S11(b_t, w_t, e1, e2, e12, w1, w2);
+            std::complex<double> pol = -1.0 / (std::complex<double>(w1 + e1, -w_t)
+                                             * std::complex<double>(w2 + e2, -w_t)
+                                             * std::complex<double>(w1 + w2 + e12, -w_t));
+            std::cout << "S11 POLARON LIMIT DIFF: " << std::abs(s11 - pol) << "\n";
+            // Quick GW0/scGW Fig. 2A check
+            for (double nc : {1e16, 1e17, 1e18, 6.3e18, 1e20, 1e21}) {
+                SolveCfg c; c.n_cm3 = nc; c.T_K = 1.0; c.method = "GW0";
+                ScgwSol s = solve_scgw(c);
+                std::cout << "  GW0 n=" << nc << " lam=" << s.lambda << " Z=" << s.Z_kF << " node=" << s.gap_node_meV << " Sr0=" << s.Sig_re_kF0_meV << "\n";
+            }
             SolveCfg cfg; cfg.n_cm3 = 1e17; cfg.T_K = 1.0; cfg.method = "GV";
             ScgwSol sol = solve_scgw(cfg);
-            double dm, dme, z2, z2e, ds, dse, dml, dsn, dsne, e2, e2e;
-            eval_sigma_x_residue(sol, n_mc, 0x51A1ULL, 1.0, 0.0, -1.0,
-                                 dm, dme, z2, z2e, ds, dse, dml, dsn, dsne, e2, e2e);
-            std::cout << "POLARON RESIDUE CHECK (Z=1, mu=0): E2_cross=" << e2 << "+/-" << e2e
-                      << " meV (exact -139.364), Z2_cross=" << z2 << "+/-" << z2e << " (exact 2.8626)\n";
+            auto sxp = eval_sigma_x_screened(sol, n_mc, 0x51A1ULL, 1.0, 0.0, -1.0, false, false);
+            std::cout << "POLARON RESIDUE CHECK (Z=1, mu=0, DD only): E2_cross=" << sxp.E2_cross_k0_meV << "+/-" << sxp.E2_cross_k0_err_meV
+                      << " meV (exact -139.364), Z2_cross=" << sxp.Z2_cross << "+/-" << sxp.Z2_cross_err << " (exact 2.8626)\n";
             VertexRes v1 = eval_vertex_mc(sol, n_mc, 0x1111ULL, false);
             VertexRes v2 = eval_vertex_mc(sol, n_mc, 0x2222ULL, false);
             std::cout << "SMOKE GV 1e17 1K: lam=" << sol.lambda << " Z=" << sol.Z_kF
                       << " norm=" << v1.norm_mc << " lamMC=" << v1.lam_gw_mc << "+/-" << v1.lam_gw_err << "\n"
                       << "  seed1: dX=" << v1.dlam_X << "+/-" << v1.dlam_X_err
-                      << " (LL=" << v1.dlam_X_LL << " LH=" << v1.dlam_X_LH << " HH=" << v1.dlam_X_HH << ")"
+                      << " (LL=" << v1.dlam_X_LL << "+/-" << v1.dlam_X_LL_err
+                      << " LH=" << v1.dlam_X_LH << "+/-" << v1.dlam_X_LH_err << ")"
                       << " dY=" << v1.dlam_Y << "+/-" << v1.dlam_Y_err
-                      << " (LL=" << v1.dlam_Y_LL << " LH=" << v1.dlam_Y_LH << " HH=" << v1.dlam_Y_HH << ")\n"
-                      << "         dSigNet=" << v1.dlam_Sigma_net << "+/-" << v1.dlam_Sigma_net_err
-                      << " dmu=" << v1.delta_mu_meV << "+/-" << v1.delta_mu_err_meV << " meV"
-                      << " Z2_res=" << v1.Z2_cross_res << " E2_k0=" << v1.E2_cross_k0_meV << " meV\n"
+                      << " (LL=" << v1.dlam_Y_LL << "+/-" << v1.dlam_Y_LL_err
+                      << " LH=" << v1.dlam_Y_LH << "+/-" << v1.dlam_Y_LH_err << ")\n"
+                      << "         SigNet(DD/0D/00)=" << v1.dlam_SigNet_DD << "/" << v1.dlam_SigNet_0D << "/" << v1.dlam_SigNet_00
+                      << " tot=" << v1.dlam_Sigma_net << "+/-" << v1.dlam_Sigma_net_err
+                      << " [Z1=" << v1.dlam_SigNet_Z1_tot << "+/-" << v1.dlam_SigNet_Z1_err << "]\n"
                       << "  seed2: dX=" << v2.dlam_X << "+/-" << v2.dlam_X_err
-                      << " (LL=" << v2.dlam_X_LL << " LH=" << v2.dlam_X_LH << " HH=" << v2.dlam_X_HH << ")"
                       << " dY=" << v2.dlam_Y << "+/-" << v2.dlam_Y_err
-                      << " (LL=" << v2.dlam_Y_LL << " LH=" << v2.dlam_Y_LH << " HH=" << v2.dlam_Y_HH << ")\n"
-                      << "         dSigNet=" << v2.dlam_Sigma_net << "+/-" << v2.dlam_Sigma_net_err
-                      << " dmu=" << v2.delta_mu_meV << "+/-" << v2.delta_mu_err_meV << " meV\n";
+                      << " (LH=" << v2.dlam_Y_LH << "+/-" << v2.dlam_Y_LH_err << ")"
+                      << " SigNet=" << v2.dlam_Sigma_net << "+/-" << v2.dlam_Sigma_net_err << "\n";
             return 0;
         }
-        if (mode == "scgw") return run_scgw_suite(out_path, n_mc);
-        if (mode == "finite_f") return run_finite_f(out_path, n_mc);
+        if (mode == "scgw") return run_scgw_suite(out_path, n_mc, "all");
+        if (mode == "gw_fast" || mode == "scgw_1" || mode == "scgw_2" || mode == "scgw_3" || mode == "scgw_4")
+            return run_scgw_suite(out_path, n_mc, mode);
+        if (mode == "finite_f") return run_finite_f(out_path, n_mc, 0, 12);
+        if (mode == "finite_f_a") return run_finite_f(out_path, n_mc, 0, 6);
+        if (mode == "finite_f_b") return run_finite_f(out_path, n_mc, 6, 12);
         if (mode == "convergence") return run_convergence(out_path);
         std::cerr << "Unknown mode: " << mode << "\n";
         return 1;
