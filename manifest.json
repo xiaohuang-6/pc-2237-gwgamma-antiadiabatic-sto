@@ -1,5 +1,5 @@
 {
-  "file_count": 28,
+  "file_count": 29,
   "files": [
     {
       "bytes": 181,
@@ -7,34 +7,39 @@
       "sha256": "12bd56e36d524941ee35f2f48be030548d94e6268d76ba009eb7257395c2c407"
     },
     {
-      "bytes": 4199,
+      "bytes": 4509,
       "path": "README.md",
-      "sha256": "6bb740545119285e2d8a3ab090614a95097624dd715c0dbdad9890287053d065"
+      "sha256": "2bb1c720737395e396ee71fccf9d2037c9fd18e3ab67544b5dcc69428dc0704b"
     },
     {
-      "bytes": 111605,
+      "bytes": 113769,
       "path": "cpp/scgw_vertex.cpp",
-      "sha256": "a3567b8bbb077e92eee6dc73933bcf10084efc4fa22de527806c86ca233e7b86"
+      "sha256": "7482b82ffeb5837952420284b10000b9c6846ab31d3c768c767b4d4207534b7c"
     },
     {
-      "bytes": 114178,
+      "bytes": 127666,
       "path": "cpp/scgw_vertex_freq.cpp",
-      "sha256": "89fa1ae02bb17b44145753504ede7a20ee56ab8e7879b0be8207f2e7dcd0d77f"
+      "sha256": "d033628de0504ddc970bda8fc45a8129eb4e5030f67fb495e9736b352acb0f2c"
     },
     {
-      "bytes": 3097,
+      "bytes": 3496,
       "path": "data/cpp_convergence_freq.json",
-      "sha256": "751898ecb618f743f63d02605b32e88c453b650eb21ca236452d2fa3f5dc0b81"
+      "sha256": "761d6190a05d4ab57fc7fc95d0d7f592831baec58f36b43dfe0cc73e9864459b"
     },
     {
-      "bytes": 16436,
+      "bytes": 16409,
       "path": "data/cpp_finite_f_freq.json",
-      "sha256": "e6670f53959145e0375e7cf21dc35732b1e072f744b385d48293bc20a354d889"
+      "sha256": "bc557b17ab593275d91e8ac68ab78c35d9ce52585b0c2c6dabd679063c5b51f0"
     },
     {
-      "bytes": 998,
+      "bytes": 1358,
+      "path": "data/cpp_pi_check.json",
+      "sha256": "563a14eb5e0241f20048f78f47ebb0ad31911a172e37c29d8f13991ef677efef"
+    },
+    {
+      "bytes": 1490,
       "path": "data/cpp_polaron.json",
-      "sha256": "142f90dfb2467d70b20b079984144463c2d2d0e8c0effabc0f0752b25e43131a"
+      "sha256": "ba530797095ae6685889367b7970e36b7dd61c16301fb1212115ef6e6519714a"
     },
     {
       "bytes": 3590,
@@ -42,9 +47,9 @@
       "sha256": "75eb925261438dc256f4e54d0258959aa51d29948c5a7290ba981d8cceb9e479"
     },
     {
-      "bytes": 93286,
+      "bytes": 95058,
       "path": "data/cpp_scgw_vertex_freq.json",
-      "sha256": "6be572e24066289351cacbe422c33d79abe524b44bb765b3496c2dcd7a1a77b4"
+      "sha256": "a2b4608252e827aad670236ec7fddd9f0de0c9b0ada1fc4d9873fe0db052f322"
     },
     {
       "bytes": 35562,
@@ -52,14 +57,14 @@
       "sha256": "f1f2ea7e359703943b558782a09717ae159f3a8671892b61784fdd718afeab11"
     },
     {
-      "bytes": 2148,
+      "bytes": 3203,
       "path": "data/results_t2.json",
-      "sha256": "8a070781d99de4bc452832085b3a49e72835283b814e2f5e932f3ec9e24a5a44"
+      "sha256": "2be29c56bd20536bb8eaa70f900b0f829ae0a12a4d8fab84380699a8977d4a20"
     },
     {
-      "bytes": 15467,
+      "bytes": 15466,
       "path": "data/results_t4.json",
-      "sha256": "a049101327142001ef6e9fde6577b16fea14675b9cab66c72d9c487a69457fb3"
+      "sha256": "7167cbd0792d3b230adf84349a95dde101b08ab1d5f2e54b952c01bd65aba9e2"
     },
     {
       "bytes": 24849,
@@ -72,19 +77,19 @@
       "sha256": "a97c63d7f765d03b6316aa8e10ebda14239c101c28f09e9472dc2f30db55cbcf"
     },
     {
-      "bytes": 700,
+      "bytes": 863,
       "path": "data/summary.json",
-      "sha256": "d8dfc91333e03e1ceb13058f57899ebd867bb591300bf7a2f9a01fce16881489"
+      "sha256": "f65ab8321dbb5b67cb96ca50cdda9766bf21a64f297fab495a35685bf7c4ced0"
     },
     {
-      "bytes": 10860,
+      "bytes": 14219,
       "path": "log.md",
-      "sha256": "ad8b91254c9bab715d488379a0575a709e730c3cc1bc47a3379b9760d6504732"
+      "sha256": "8c27b27070fa1489bec23fdd4dc1d3f0ada9e7dd725f501eb29e411f748690b9"
     },
     {
-      "bytes": 28796,
+      "bytes": 32645,
       "path": "proof.md",
-      "sha256": "0b0fda6935d8eefa25458fc70d9a4cceda3c084713e678dc86d769273a15d227"
+      "sha256": "494f725d4a10f90ddb65a20403723fee28e5e51de8a12bed948e4d4ae4e48a85"
     },
     {
       "bytes": 9130,
@@ -102,9 +107,9 @@
       "sha256": "dd0fa61f09fc520545d2bcfa9e52cbd37dc2671b712e30f45b071470fe434892"
     },
     {
-      "bytes": 6630,
+      "bytes": 8243,
       "path": "scripts/theorem2_polaron_dilute.py",
-      "sha256": "abe73f090c2a147e57d2c24a0af4bfacf1023d898ced5846b79ca2ec1ae63f58"
+      "sha256": "0e0982943ad5e470a8a8a6e54c3d58b0f784b96ff03a1cba473484bff72bd7e5"
     },
     {
       "bytes": 13059,
@@ -117,9 +122,9 @@
       "sha256": "9f5ab42721e64dd5c0ae34b6bad59a564a4205d98af483fbdeb31b1eb999cd44"
     },
     {
-      "bytes": 13179,
+      "bytes": 15731,
       "path": "scripts/verify_all.py",
-      "sha256": "d49f69c72c43352d3decd21b41bd50e827e3efd7b7d2ad0d30a282d41a575e4f"
+      "sha256": "d2e7a03855fbf8b6039cda0dffb5c8029a9f87ba85181bd6b12ca5ace07c0495"
     },
     {
       "bytes": 4829,
@@ -127,9 +132,9 @@
       "sha256": "accdb261452166c269b35d2311b63d80923fdaa85d02495cf414c02009771ebb"
     },
     {
-      "bytes": 11842,
+      "bytes": 13168,
       "path": "tests/test_tamper.py",
-      "sha256": "cc1a4fc47c67797e3a26ab7f9b84649d38fe4b16f358401931d6e33286efbf10"
+      "sha256": "a0c2fce69a9a12cbb1664ed6ca29f65f9a264b47729ab806836cde4bc3573e37"
     },
     {
       "bytes": 519,
@@ -137,9 +142,9 @@
       "sha256": "0131ea7e3d5336d9514894d86dbccfb49d58aca9e4fa5036d0efec1f19d26e66"
     },
     {
-      "bytes": 3408,
+      "bytes": 4138,
       "path": "trace/events.jsonl",
-      "sha256": "4328a297a22e5299e759428e4175bb9b12c7c75aa8195258d6fdd32af1737a12"
+      "sha256": "15f1c07441dcc55ae0c214a187e98d40263eafd1e16967dad092f7b2ec772414"
     }
   ],
   "problem": "PC-2237"

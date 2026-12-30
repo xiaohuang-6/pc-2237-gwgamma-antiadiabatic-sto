@@ -13,6 +13,11 @@
     "E2_conv_diff": 6.1626844294338e-08,
     "Z2_rainbow": 0.58216312831567,
     "Z2_cross": 0.31579264306571,
+    "d2_omega_Sigma1": -0.75,
+    "minus_E1_d2Sigma1": -0.75,
+    "dZ_rs_2nd_total": 0.14795577138137,
+    "Z_rs_2nd_order": 1.6479557713814,
+    "Z_qp_2nd_coeff": 0.10204422861863,
     "cross_over_rainbow_E2": 0.57439824470432,
     "cross_over_rainbow_Z2": 0.54244700103109
   },
@@ -22,13 +27,20 @@
     "E1_meV": -254.40627929758,
     "E1_quad_meV": -254.40627929758,
     "Z1_rs": 2.5114739091774,
+    "Z_qp_1st_resummed": 0.39817256167615,
     "E2_rainbow_meV": -256.9503799701,
     "E2_cross_meV": -139.3640664229,
     "E2_rs_norm_meV": 384.52845348919,
     "E2_total_meV": -11.785992903806,
     "Z2_rainbow": 6.0775486646464,
     "Z2_cross": 2.8626298051032,
-    "Z_rs_2nd_order": 11.451652378927,
+    "d2_omega_Sigma1_per_meV": -0.029830212288315,
+    "minus_E1_d2Sigma1": -7.588993318927,
+    "dZ_rs_2nd_total": 1.3511851508226,
+    "Z_rs_2nd_order": 3.86265906,
+    "Z_qp_2nd_resummed": 0.25888901517495,
+    "Z_qp_2nd_expanded": 0.42189431812407,
+    "Z_rs2_shift_over_Z1_minus_1": 0.89395201770829,
     "Z_cross_over_Z1_minus_1": 1.8939326624971
   }
 }

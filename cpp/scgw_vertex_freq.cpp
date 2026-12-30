@@ -351,6 +351,9 @@ struct ScgwSol {
     double Sig_re_kF0_meV = 0.0;
     int scf_iters = 0;
     double scf_res = 0.0;
+    int pi_iters = 0;
+    double pi_res = 0.0;
+    int pi_zeros = 0;
     int n_FS_cross = 0;
     KGrid kg;
     WGrid wg;
@@ -372,7 +375,7 @@ struct SolveCfg {
     int n_gl_w = 5;
     double kmax_lo = 40.0;
     double wmax_ev = 400.0;
-    int max_scf = 45;
+    int max_scf = 60;
     int lanczos_steps = 36;
     double f_override = -1.0;
 };
@@ -448,52 +451,191 @@ inline double interp_Phi(const ScgwSol& s, double k, double w_abs) {
     return (1.0 - tk) * ((1.0 - tw) * v00 + tw * v01) + tk * ((1.0 - tw) * v10 + tw * v11);
 }
 
-// Compute screened polarization Pi(q, iv) directly in frequency from dressed G (for scGW!)
-// Uses exact angular integration for isotropic band:
-//   Pi(q, v) = (1/(pi^2 q)) int_0^inf k dk int_{|k-q|}^{k+q} p dp * sum_{w>0} ww *
-//              [ Re(G(k,w) G(p,w-v)) + Re(G(k,w) G(p,w+v)) ]
-// Wait: approximate using the fast isotropic bubble weighted by 1/Z(k,w)^2 -> exact dressed convolution
-// on a compact (k, w) subset! Let's compute the EXACT dressed bubble directly with fast radial interpolation!
-void update_Pi_dressed(ScreeningTable& scr, const ScgwSol& s) {
-    // Use compact 24-pt subsampled k-grid for speed while keeping exact q-dependence
+// Exact tail-subtracted, 4-panel pole-adapted shifted-Matsubara dressed polarization bubble Pi(q, v).
+// Subtracts G0_k(w)*G0_p(w-v) at the exact scalar UV reference chemical potential mu_ref = mu_eff - Sig_re(kF, w_max),
+// adding back the exact analytic lindhard_bare(q, v, mu_ref, beta, kg).
+// For G = G0 (Sig = 0, mu_eff = mu0), the difference vanishes identically and Pi matches lindhard_bare to machine precision.
+struct WLookup {
+    int iw0 = 0;
+    double tw0 = 0.0;
+    bool tail = false;
+    double r = 1.0;
+    double sgn = 1.0;
+};
+
+inline WLookup prep_w_lookup(const WGrid& wg, double w_signed) {
+    WLookup o;
+    o.sgn = (w_signed < 0.0) ? -1.0 : 1.0;
+    double wa = std::abs(w_signed);
+    int Nw = static_cast<int>(wg.w.size());
+    if (wa <= wg.w[0]) {
+        o.iw0 = 0;
+        o.tw0 = 0.0;
+    } else if (wa >= wg.w.back()) {
+        o.iw0 = Nw - 1;
+        o.tail = true;
+        o.r = wg.w.back() / wa;
+    } else {
+        auto it = std::lower_bound(wg.w.begin(), wg.w.end(), wa);
+        o.iw0 = static_cast<int>(it - wg.w.begin()) - 1;
+        o.tw0 = (std::log(wa) - std::log(wg.w[o.iw0])) / (std::log(wg.w[o.iw0 + 1]) - std::log(wg.w[o.iw0]));
+    }
+    return o;
+}
+
+inline std::complex<double> eval_Sig_cached(const ScgwSol& s, int ik, double tk, const WLookup& wl) {
+    int Nw = static_cast<int>(s.wg.w.size());
+    double sr, si;
+    if (wl.tail) {
+        sr = (1.0 - tk) * s.Sig_re[static_cast<size_t>(ik) * Nw + Nw - 1]
+           + tk * s.Sig_re[static_cast<size_t>(ik + 1) * Nw + Nw - 1];
+        si = ((1.0 - tk) * s.Sig_im[static_cast<size_t>(ik) * Nw + Nw - 1]
+            + tk * s.Sig_im[static_cast<size_t>(ik + 1) * Nw + Nw - 1]) * wl.r;
+    } else {
+        int i0 = wl.iw0;
+        double t = wl.tw0;
+        size_t b0 = static_cast<size_t>(ik) * Nw + i0;
+        size_t b1 = static_cast<size_t>(ik + 1) * Nw + i0;
+        sr = (1.0 - tk) * ((1.0 - t) * s.Sig_re[b0] + t * s.Sig_re[b0 + 1])
+           + tk * ((1.0 - t) * s.Sig_re[b1] + t * s.Sig_re[b1 + 1]);
+        si = (1.0 - tk) * ((1.0 - t) * s.Sig_im[b0] + t * s.Sig_im[b0 + 1])
+           + tk * ((1.0 - t) * s.Sig_im[b1] + t * s.Sig_im[b1 + 1]);
+    }
+    return {sr, wl.sgn * si};
+}
+
+inline std::complex<double> G_from_sig_val(double xi, double w_signed, std::complex<double> sig) {
+    double re = -(xi + sig.real());
+    double im = w_signed - sig.imag();
+    double d = re * re + im * im;
+    return {re / d, -im / d};
+}
+
+void update_Pi_dressed(ScreeningTable& scr, const ScgwSol& s, double u_mult = 8.0, int nseg_inf = 16, double use_const_Z = -1.0) {
     const int nq = static_cast<int>(scr.q.size());
     const int nv = static_cast<int>(scr.v.size());
     const int Nk = static_cast<int>(s.kg.k.size());
     const int Nw = static_cast<int>(s.wg.w.size());
-    // Note: in scGW, G is well-described by quasiparticle renormalization near kF + polaron tail!
-    // Use direct frequency sum over exact w-grid and radial k-grid (with exact angle u = cos(theta)):
-    //   Pi(q, v) = 2 * sum_{k, w>0} (wk*k^2/(2pi^2)) * (2*ww) * (1/2) int_{-1}^1 du Re[G(k,w) * G(|k-q|, w-v)]
-    auto [gu, wu] = gauss_legendre(8);
-    // Iterate every k cell with exact cell width wk[ik] (no striding error near kF!)
+    const double beta = 1.0 / s.T_au;
+    int ikF = 0;
+    for (int i = 1; i < Nk; ++i)
+        if (std::abs(s.kg.k[i] - s.kF) < std::abs(s.kg.k[ikF] - s.kF)) ikF = i;
+    const double sr_ref = (use_const_Z > 0.0) ? 0.0 : s.Sig_re[static_cast<size_t>(ikF) * Nw + (Nw - 1)];
+    const double mu_ref = (use_const_Z > 0.0) ? s.mu0 : (s.mu_eff - sr_ref);
+    const double mu_b = (use_const_Z > 0.0) ? s.mu0 : s.mu_eff;
+
+    auto [gu, wu] = gauss_legendre(10);
+    const int nu = static_cast<int>(gu.size());
+    auto [gl6_x, gl6_w] = gauss_legendre(6);
+
+    struct FreqPt { double wk, wp, wt; WLookup wlk, wlp; };
+    std::vector<std::vector<FreqPt>> fpts(nv);
+    auto add_w_range = [&](std::vector<FreqPt>& out, double u_max, double u_hi_inf, bool inf_tail,
+                           double wk_off, double wp_off, double sgn_k, double sgn_p) {
+        double u_cut = 0.0;
+        for (int m = 0; m < 16; ++m) {
+            double um = (2.0 * m + 1.0) * kPi * s.T_au;
+            if (!inf_tail && std::abs(um - u_max) <= 1e-12 * std::max(u_max, s.T_au)) {
+                double wk = wk_off + sgn_k * um, wp = wp_off + sgn_p * um;
+                out.push_back({wk, wp, 0.5 * s.T_au, prep_w_lookup(s.wg, wk), prep_w_lookup(s.wg, wp)});
+                u_cut = u_max;
+                break;
+            }
+            if (um >= u_max) { u_cut = u_max; break; }
+            double wk = wk_off + sgn_k * um, wp = wp_off + sgn_p * um;
+            out.push_back({wk, wp, s.T_au, prep_w_lookup(s.wg, wk), prep_w_lookup(s.wg, wp)});
+            u_cut = 2.0 * (m + 1) * kPi * s.T_au;
+        }
+        if (u_cut >= u_max) return;
+        double u_hi = inf_tail ? u_hi_inf : u_max;
+        if (u_hi <= u_cut) return;
+        int nseg = inf_tail ? nseg_inf : 8;
+        for (int seg = 0; seg < nseg; ++seg) {
+            double a = u_cut * std::pow(u_hi / u_cut, static_cast<double>(seg) / nseg);
+            double b = u_cut * std::pow(u_hi / u_cut, static_cast<double>(seg + 1) / nseg);
+            double mid = 0.5 * (a + b), half = 0.5 * (b - a);
+            for (size_t g = 0; g < gl6_x.size(); ++g) {
+                double u = mid + half * gl6_x[g];
+                double wk = wk_off + sgn_k * u, wp = wp_off + sgn_p * u;
+                out.push_back({wk, wp, half * gl6_w[g] / (2.0 * kPi), prep_w_lookup(s.wg, wk), prep_w_lookup(s.wg, wp)});
+            }
+        }
+    };
+    for (int iv = 0; iv < nv; ++iv) {
+        double v = scr.v[iv];
+        if (v < 1e-14) {
+            for (int iw = 0; iw < Nw; ++iw) {
+                double w = s.wg.w[iw];
+                auto wl = prep_w_lookup(s.wg, w);
+                fpts[iv].push_back({w, w, 2.0 * s.wg.ww[iw], wl, wl});
+            }
+        } else {
+            double u_hi_inf = std::max(s.wg.w.back(), u_mult * v);
+            add_w_range(fpts[iv], 1e30,    u_hi_inf, true,  0.0,  v,   1.0,  1.0);
+            add_w_range(fpts[iv], 1e30,    u_hi_inf, true,  v,    0.0, 1.0,  1.0);
+            add_w_range(fpts[iv], 0.5 * v, 0.0,      false, 0.0, -v,   1.0,  1.0);
+            add_w_range(fpts[iv], 0.5 * v, 0.0,      false, v,    0.0,-1.0, -1.0);
+        }
+    }
+
     for (int iq = 0; iq < nq; ++iq) {
         double q = scr.q[iq];
-        for (int iv = 0; iv < nv; ++iv) {
-            double v = scr.v[iv];
-            double acc = 0.0;
-            for (int ik = 0; ik < Nk; ++ik) {
-                double k = s.kg.k[ik];
-                double pre_k = s.kg.wk[ik] * k * k / (2.0 * kPi * kPi);
-                // Only states near kF or thermal/v window contribute strongly
-                double e_k = k * k / (2.0 * kMStar);
-                if (e_k > 8.0 * std::max({s.mu0, v, 50.0 * s.T_au}) + 0.05) continue;
-                for (int iw = 0; iw < Nw; ++iw) {
-                    double w = s.wg.w[iw];
-                    double ww = s.wg.ww[iw];
-                    std::complex<double> Gk(s.G_re[static_cast<size_t>(ik) * Nw + iw],
-                                            s.G_im[static_cast<size_t>(ik) * Nw + iw]);
-                    // Angle average of Re[G(|k-q|, w-v) + G(|k-q|, w+v)] / 2
-                    double ang = 0.0;
-                    for (size_t iu = 0; iu < gu.size(); ++iu) {
-                        double p = std::sqrt(std::max(1e-24, k * k + q * q - 2.0 * k * q * gu[iu]));
-                        auto Gm = eval_G_signed(s, p, w - v);
-                        auto Gp = eval_G_signed(s, p, w + v);
-                        ang += 0.5 * wu[iu] * 0.5 * ((Gk * Gm).real() + (Gk * Gp).real());
-                    }
-                    acc += pre_k * (2.0 * ww) * 2.0 * ang;
+        std::vector<double> p_tab(static_cast<size_t>(Nk) * nu), tk_tab(static_cast<size_t>(Nk) * nu);
+        std::vector<int> ikp_tab(static_cast<size_t>(Nk) * nu);
+        for (int ik = 0; ik < Nk; ++ik) {
+            double k = s.kg.k[ik];
+            for (int iu = 0; iu < nu; ++iu) {
+                double p = std::sqrt(std::max(1e-24, k * k + q * q - 2.0 * k * q * gu[iu]));
+                size_t id = static_cast<size_t>(ik) * nu + iu;
+                p_tab[id] = p;
+                if (p <= s.kg.k[0]) { ikp_tab[id] = 0; tk_tab[id] = 0.0; }
+                else if (p >= s.kg.k.back()) { ikp_tab[id] = Nk - 2; tk_tab[id] = 1.0; }
+                else {
+                    auto it = std::lower_bound(s.kg.k.begin(), s.kg.k.end(), p);
+                    int j = static_cast<int>(it - s.kg.k.begin()) - 1;
+                    ikp_tab[id] = j;
+                    tk_tab[id] = (p - s.kg.k[j]) / (s.kg.k[j + 1] - s.kg.k[j]);
                 }
             }
+        }
+        for (int iv = 0; iv < nv; ++iv) {
+            double v = scr.v[iv];
+            double pi0 = lindhard_bare(q, v, mu_ref, beta, s.kg);
+            const auto& fp = fpts[iv];
+            double acc_d = 0.0;
+            for (int ik = 0; ik < Nk; ++ik) {
+                double k = s.kg.k[ik];
+                double e_k = k * k / (2.0 * kMStar);
+                if (e_k > 10.0 * std::max({std::abs(mu_ref), v, 50.0 * s.T_au}) + 0.05) continue;
+                double pre_k = s.kg.wk[ik] * k * k / (2.0 * kPi * kPi);
+                double xik_b = e_k - mu_b, xik_r = e_k - mu_ref;
+                double sum_u = 0.0;
+                for (int iu = 0; iu < nu; ++iu) {
+                    size_t id = static_cast<size_t>(ik) * nu + iu;
+                    int ikp = ikp_tab[id];
+                    double tkp = tk_tab[id];
+                    double ep = p_tab[id] * p_tab[id] / (2.0 * kMStar);
+                    double xip_b = ep - mu_b, xip_r = ep - mu_ref;
+                    double dsum = 0.0;
+                    for (const auto& pt : fp) {
+                        std::complex<double> sigk = (use_const_Z > 0.0)
+                            ? std::complex<double>(0.0, -(use_const_Z - 1.0) * pt.wk)
+                            : eval_Sig_cached(s, ik, 0.0, pt.wlk);
+                        std::complex<double> sigp = (use_const_Z > 0.0)
+                            ? std::complex<double>(0.0, -(use_const_Z - 1.0) * pt.wp)
+                            : eval_Sig_cached(s, ikp, tkp, pt.wlp);
+                        auto Gk = G_from_sig_val(xik_b, pt.wk, sigk);
+                        auto Gp = G_from_sig_val(xip_b, pt.wp, sigp);
+                        auto G0k = G_from_sig_val(xik_r, pt.wk, {0.0, 0.0});
+                        auto G0p = G_from_sig_val(xip_r, pt.wp, {0.0, 0.0});
+                        dsum += pt.wt * (Gk * Gp - G0k * G0p).real();
+                    }
+                    sum_u += 0.5 * wu[iu] * dsum;
+                }
+                acc_d += pre_k * sum_u;
+            }
             // Enforce causality Pi(q, iv) <= 0
-            scr.Pi[static_cast<size_t>(iq) * nv + iv] = (acc > 0.0) ? 0.0 : acc;
+            scr.Pi[static_cast<size_t>(iq) * nv + iv] = std::min(0.0, pi0 + 2.0 * acc_d);
         }
     }
 }
@@ -549,10 +691,15 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
         }
         scr.v.resize(nv);
         scr.v[0] = 0.0;
-        double vmin = 2.0 * kPi * T_au;
+        double bstep = 2.0 * kPi * T_au;
+        double vmin = bstep;
         double vmax = 2.0 * w_max;
+        long long prev_m = 0;
         for (int i = 1; i < nv; ++i) {
-            scr.v[i] = vmin * std::pow(vmax / vmin, static_cast<double>(i - 1) / (nv - 2));
+            double vraw = vmin * std::pow(vmax / vmin, static_cast<double>(i - 1) / (nv - 2));
+            long long m = std::max(prev_m + 1, static_cast<long long>(std::llround(vraw / bstep)));
+            scr.v[i] = static_cast<double>(m) * bstep;
+            prev_m = m;
         }
         scr.Pi.assign(static_cast<size_t>(nq) * nv, 0.0);
         for (int iq = 0; iq < nq; ++iq) {
@@ -638,18 +785,25 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
     };
     rebuild_L_scr();
 
-    // Analytic diagonal peak-subtraction corrections for narrow LO poles in F_3(w_a - w_b) - 1
+    // Analytic diagonal peak-subtraction corrections for narrow LO poles in F_3(w_a - w_b) - 1,
+    // using the EXACT finite-w_max integral so the w > w_max UV tail is NOT dumped onto G(k, w_a)!
     auto C3 = three_mode_C(cfg.f_override);
     std::array<double, 3> wlo_au{};
     for (int j = 0; j < 3; ++j) wlo_au[j] = kWLO_meV[j] / kHaToMeV;
     std::vector<double> err_sum(Nw, 0.0), err_diff(Nw, 0.0);
     if (!no_phonon) {
-        double int_sum_D = 0.0;
-        for (int j = 0; j < 3; ++j) int_sum_D -= 0.5 * C3[j] * wlo_au[j];
+        const double w_hi = wg.w.back();
         for (int a = 0; a < Nw; ++a) {
             double wa = wg.w[a];
+            double int_sum_D = 0.0;
             double int_diff_D = 0.0;
-            for (int j = 0; j < 3; ++j) int_diff_D -= (C3[j] * wlo_au[j] / kPi) * std::atan(wa / wlo_au[j]);
+            for (int j = 0; j < 3; ++j) {
+                double at_m = std::atan((w_hi - wa) / wlo_au[j]);
+                double at_p = std::atan((w_hi + wa) / wlo_au[j]);
+                double at_0 = std::atan(wa / wlo_au[j]);
+                int_sum_D -= (C3[j] * wlo_au[j] / (2.0 * kPi)) * (at_m + at_p);
+                int_diff_D -= (C3[j] * wlo_au[j] / (2.0 * kPi)) * (at_m - at_p + 2.0 * at_0);
+            }
             double ss = 0.0, sd = 0.0;
             for (int b = 0; b < Nw; ++b) {
                 double fm = eval_F3(std::abs(wa - wg.w[b]), false, cfg.f_override);
@@ -890,22 +1044,37 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
     if (!do_scf) {
         std::vector<double> sr, si;
         compute_Sigma(sol.G_re, sol.G_im, sol.Sig_re, mu0, sr, si);
-        sol.Z_kF = 1.0 - si[static_cast<size_t>(ikF) * Nw] / wg.w[0];
-        sol.Sig_re_kF0_meV = sr[static_cast<size_t>(ikF) * Nw] * kHaToMeV;
+        sol.Sig_re = sr;
+        sol.Sig_im = si;
+        sol.Z_kF = 1.0 - sol.Sig_im[static_cast<size_t>(ikF) * Nw] / wg.w[0];
+        sol.Sig_re_kF0_meV = sol.Sig_re[static_cast<size_t>(ikF) * Nw] * kHaToMeV;
         sol.scf_iters = 1;
         sol.scf_res = 0.0;
     } else {
         std::vector<double> nr, ni;
+        sol.pi_res = update_pi ? 1.0 : 0.0;
         for (int it = 1; it <= cfg.max_scf; ++it) {
             sol.scf_iters = it;
             double mu_eff = mu0 + sol.Sig_re[static_cast<size_t>(ikF) * Nw];
             sol.mu_eff = mu_eff;
             update_G(mu_eff);
-            if (update_pi && (it == 3 || it == 8 || it == 16 || it == 28 || it == 40)) {
+            // Iterate polarization Pi(q, iv) to convergence (not just 3 fixed iterations!)
+            bool do_pi_now = update_pi && it >= 2 && (it % 2 == 0 || sol.scf_res < 5e-4);
+            if (do_pi_now) {
                 ScreeningTable scr_new = sol.scr;
                 update_Pi_dressed(scr_new, sol);
-                for (size_t idx = 0; idx < sol.scr.Pi.size(); ++idx)
-                    sol.scr.Pi[idx] = 0.6 * sol.scr.Pi[idx] + 0.4 * scr_new.Pi[idx];
+                double pdiff = 0.0, pnorm = 1e-30;
+                int pz = 0;
+                for (size_t idx = 0; idx < sol.scr.Pi.size(); ++idx) {
+                    double dp = scr_new.Pi[idx] - sol.scr.Pi[idx];
+                    pdiff += dp * dp;
+                    pnorm += scr_new.Pi[idx] * scr_new.Pi[idx];
+                    if (scr_new.Pi[idx] == 0.0) ++pz;
+                    sol.scr.Pi[idx] = 0.5 * sol.scr.Pi[idx] + 0.5 * scr_new.Pi[idx];
+                }
+                sol.pi_res = std::sqrt(pdiff / pnorm);
+                sol.pi_iters += 1;
+                sol.pi_zeros = pz;
                 scr = sol.scr;
                 rebuild_L_scr();
             }
@@ -920,7 +1089,7 @@ ScgwSol solve_scgw(const SolveCfg& cfg) {
                 sol.Sig_im[idx] = 0.65 * sol.Sig_im[idx] + 0.35 * ni[idx];
             }
             sol.scf_res = std::sqrt(diff / norm);
-            if (sol.scf_res < 1e-4 && it >= 6) break;
+            if (sol.scf_res < 1e-4 && it >= 6 && (!update_pi || (sol.pi_iters >= 3 && sol.pi_res < 1e-3))) break;
         }
         sol.mu_eff = mu0 + sol.Sig_re[static_cast<size_t>(ikF) * Nw];
         update_G(sol.mu_eff);
@@ -1949,7 +2118,9 @@ int run_scgw_suite(const std::string& out_path, int64_t n_mc, const std::string&
         out << "      \"lambda\": " << sol.lambda << ", \"lambda_min\": " << sol.lambda_min
             << ", \"Z_kF\": " << sol.Z_kF << ", \"gap_node_meV\": " << sol.gap_node_meV << ",\n";
         out << "      \"dlam_dT_per_K\": " << dlam_dT << ", \"scf_iters\": " << sol.scf_iters
-            << ", \"scf_res\": " << sol.scf_res << ", \"n_FS_cross\": " << sol.n_FS_cross
+            << ", \"scf_res\": " << sol.scf_res << ", \"pi_iters\": " << sol.pi_iters
+            << ", \"pi_res\": " << sol.pi_res << ", \"pi_zeros\": " << sol.pi_zeros
+            << ", \"n_FS_cross\": " << sol.n_FS_cross
             << ", \"Nk\": " << sol.kg.k.size() << ", \"Nw\": " << sol.wg.w.size();
         if (sp.do_v) {
             double dx = 0.5 * (v1.dlam_X + v2.dlam_X), dx_e = err_avg2(v1.dlam_X_err, v2.dlam_X_err);
@@ -2010,7 +2181,8 @@ int run_scgw_suite(const std::string& out_path, int64_t n_mc, const std::string&
         out << "\n    }";
         std::cout << "[" << sp.method << " n=" << sp.n_cm3 << " T=" << sp.T_K << "K] "
                   << "lam=" << sol.lambda << " Z=" << sol.Z_kF << " node=" << sol.gap_node_meV
-                  << " nFS=" << sol.n_FS_cross << " res=" << sol.scf_res;
+                  << " nFS=" << sol.n_FS_cross << " res=" << sol.scf_res
+                  << " pi_it=" << sol.pi_iters << " pi_res=" << sol.pi_res << " pi_z=" << sol.pi_zeros;
         if (sp.do_v) {
             std::cout << " | dX=" << 0.5*(v1.dlam_X+v2.dlam_X) << "+/-" << err_avg2(v1.dlam_X_err, v2.dlam_X_err)
                       << " dY=" << 0.5*(v1.dlam_Y+v2.dlam_Y) << "+/-" << err_avg2(v1.dlam_Y_err, v2.dlam_Y_err)
@@ -2114,8 +2286,10 @@ int run_convergence(const std::string& out_path) {
         out << "    {\"label\": \"" << gs[i].name << "\", \"Nk\": " << sol.kg.k.size()
             << ", \"Nw\": " << sol.wg.w.size() << ", \"lambda\": " << sol.lambda
             << ", \"Z_kF\": " << sol.Z_kF << ", \"gap_node_meV\": " << sol.gap_node_meV
-            << ", \"scf_res\": " << sol.scf_res << "}";
-        std::cout << "[conv " << gs[i].name << "] lam=" << sol.lambda << " Z=" << sol.Z_kF << "\n" << std::flush;
+            << ", \"scf_iters\": " << sol.scf_iters << ", \"scf_res\": " << sol.scf_res
+            << ", \"pi_iters\": " << sol.pi_iters << ", \"pi_res\": " << sol.pi_res << "}";
+        std::cout << "[conv " << gs[i].name << "] lam=" << sol.lambda << " Z=" << sol.Z_kF
+                  << " pi_it=" << sol.pi_iters << " pi_res=" << sol.pi_res << "\n" << std::flush;
     }
     out << "\n  ],\n  \"mc_doubling\": [\n";
     SolveCfg cm; cm.n_cm3 = 1e17; cm.T_K = 1.0; cm.method = "GV";
@@ -2142,17 +2316,112 @@ int run_convergence(const std::string& out_path) {
     return 0;
 }
 
+int run_pi_check(const std::string& out_path) {
+    // 1. Exact G = G0 regression test vs lindhard_bare at n = 1e17 and n = 6.3e18
+    std::ofstream out(out_path);
+    out << std::setprecision(14);
+    out << "{\n  \"mode\": \"pi_check\",\n  \"g0_tests\": [\n";
+    bool ok = true;
+    std::vector<double> ns = {1e17, 6.3e18};
+    for (size_t ni = 0; ni < ns.size(); ++ni) {
+        SolveCfg cfg; cfg.n_cm3 = ns[ni]; cfg.T_K = 1.0; cfg.method = "GW0";
+        ScgwSol sol = solve_scgw(cfg);
+        ScgwSol s_g0 = sol;
+        std::fill(s_g0.Sig_re.begin(), s_g0.Sig_re.end(), 0.0);
+        std::fill(s_g0.Sig_im.begin(), s_g0.Sig_im.end(), 0.0);
+        s_g0.mu_eff = s_g0.mu0;
+        ScreeningTable tbl = s_g0.scr;
+        update_Pi_dressed(tbl, s_g0);
+        int nq = static_cast<int>(tbl.q.size()), nv = static_cast<int>(tbl.v.size());
+        int total_nz = 0, total_zeros = 0, strong_nz = 0, strong_zeros = 0;
+        double max_abs = 0.0, max_rel = 0.0;
+        for (int iq = 0; iq < nq; ++iq) {
+            double q = tbl.q[iq];
+            double Vq = 4.0 * kPi / (kEpsInf * q * q);
+            for (int iv = 0; iv < nv; ++iv) {
+                size_t idx = static_cast<size_t>(iq) * nv + iv;
+                double bare = sol.scr.Pi[idx];
+                double got = tbl.Pi[idx];
+                double err = std::abs(got - bare);
+                max_abs = std::max(max_abs, err);
+                if (bare < 0.0) {
+                    ++total_nz;
+                    if (got == 0.0) ++total_zeros;
+                    max_rel = std::max(max_rel, err / std::abs(bare));
+                    if (std::abs(Vq * bare) > 0.1) {
+                        ++strong_nz;
+                        if (got == 0.0) ++strong_zeros;
+                    }
+                }
+            }
+        }
+        // 2. Exact constant-Z quasiparticle static (v = 0) check vs (1/Z)*lindhard_bare(q, 0, mu0, beta/Z)
+        double Zt = 1.92;
+        ScreeningTable tbl_qp = s_g0.scr;
+        update_Pi_dressed(tbl_qp, s_g0, 8.0, 16, Zt);
+        double qp_v0_got = tbl_qp.Pi[static_cast<size_t>(nq / 3) * nv];
+        double qp_v0_exact = (1.0 / Zt) * lindhard_bare(tbl_qp.q[nq / 3], 0.0, s_g0.mu0, 1.0 / (Zt * s_g0.T_au), s_g0.kg);
+        double qp_v0_rel = std::abs(qp_v0_got - qp_v0_exact) / std::max(std::abs(qp_v0_exact), 1e-30);
+        // 3. Dressed GW0 static Pi(q, 0) & quadrature convergence check (u_mult=8,nseg=16 vs u_mult=24,nseg=24)
+        ScreeningTable tbl_d1 = sol.scr, tbl_d2 = sol.scr;
+        update_Pi_dressed(tbl_d1, sol, 8.0, 16);
+        update_Pi_dressed(tbl_d2, sol, 24.0, 24);
+        int gw0_zeros = 0, gw0_strong_zeros = 0, gw0_strong_nz = 0;
+        double gw0_u_max_abs = 0.0;
+        for (int iq = 0; iq < nq; ++iq) {
+            double q = tbl_d2.q[iq];
+            double Vq = 4.0 * kPi / (kEpsInf * q * q);
+            for (int iv = 0; iv < nv; ++iv) {
+                size_t i = static_cast<size_t>(iq) * nv + iv;
+                if (sol.scr.Pi[i] < 0.0 && tbl_d2.Pi[i] == 0.0) ++gw0_zeros;
+                if (std::abs(Vq * sol.scr.Pi[i]) > 0.1) {
+                    ++gw0_strong_nz;
+                    if (tbl_d2.Pi[i] == 0.0) ++gw0_strong_zeros;
+                }
+                gw0_u_max_abs = std::max(gw0_u_max_abs, std::abs(tbl_d1.Pi[i] - tbl_d2.Pi[i]));
+            }
+        }
+        int iq_mid = nq / 3;
+        double gw0_v0_ratio = tbl_d2.Pi[static_cast<size_t>(iq_mid) * nv] / sol.scr.Pi[static_cast<size_t>(iq_mid) * nv];
+        double gw0_dSr01 = (sol.Sig_re[static_cast<size_t>(sol.kg.k.size() / 2) * sol.wg.w.size() + 1]
+                          - sol.Sig_re[static_cast<size_t>(sol.kg.k.size() / 2) * sol.wg.w.size()]) * kHaToMeV;
+        if (total_zeros > 0 || strong_zeros > 0 || max_abs > 1e-12 || gw0_strong_zeros > 0) ok = false;
+        if (ni > 0) out << ",\n";
+        out << "    {\"n_cm3\": " << ns[ni] << ", \"entries\": " << (nq * nv)
+            << ", \"bare_nonzero\": " << total_nz << ", \"g0_zeros\": " << total_zeros
+            << ", \"strong_VPi_gt_0p1\": " << strong_nz << ", \"strong_g0_zeros\": " << strong_zeros
+            << ", \"g0_max_abs_err\": " << max_abs << ", \"g0_max_rel_err\": " << max_rel
+            << ", \"qp_Z1p92_v0_got\": " << qp_v0_got << ", \"qp_Z1p92_v0_exact\": " << qp_v0_exact
+            << ", \"qp_Z1p92_v0_rel_err\": " << qp_v0_rel
+            << ", \"gw0_Z_kF\": " << sol.Z_kF << ", \"gw0_dSr_10_meV\": " << gw0_dSr01
+            << ", \"gw0_dressed_zeros\": " << gw0_zeros
+            << ", \"gw0_strong_nz\": " << gw0_strong_nz
+            << ", \"gw0_strong_zeros\": " << gw0_strong_zeros
+            << ", \"gw0_u_mult_8_vs_24_max_abs\": " << gw0_u_max_abs
+            << ", \"gw0_qmid_v0_ratio_dressed_over_bare\": " << gw0_v0_ratio << "}";
+        std::cout << "[pi_check n=" << ns[ni] << "] G0 zeros=" << total_zeros << "/" << total_nz
+                  << " strong_zeros=" << strong_zeros << "/" << strong_nz
+                  << " max_abs=" << max_abs << " max_rel=" << max_rel
+                  << " | QP(1.92) v0 rel=" << qp_v0_rel
+                  << " | GW0 zeros=" << gw0_zeros << " strong_zeros=" << gw0_strong_zeros << "/" << gw0_strong_nz
+                  << " u_diff=" << gw0_u_max_abs << " qmid_v0_ratio=" << gw0_v0_ratio << "\n" << std::flush;
+    }
+    out << "\n  ],\n  \"passed\": " << (ok ? "true" : "false") << "\n}\n";
+    return ok ? 0 : 2;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     try {
         if (argc < 3) {
-            std::cerr << "Usage: scgw_vertex_freq <smoke|scgw|scgw_low|scgw_high|finite_f|convergence> <out_json> [n_mc]\n";
+            std::cerr << "Usage: scgw_vertex_freq <smoke|pi_check|scgw|scgw_1..4|gw_fast|finite_f|convergence> <out_json> [n_mc]\n";
             return 1;
         }
         std::string mode = argv[1];
         std::string out_path = argv[2];
         int64_t n_mc = (argc >= 4) ? std::stoll(argv[3]) : 600000;
+        if (mode == "pi_check") return run_pi_check(out_path);
         if (mode == "smoke") {
             // Check exact S00/S10/S11 finite-T sanity (f=0 limit matches polaron)
             double b_t = 100.0, w_t = 0.01, e1 = 0.2, e2 = 0.3, e12 = 0.5, w1 = 0.8, w2 = 1.1;

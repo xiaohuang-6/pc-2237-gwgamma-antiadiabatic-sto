@@ -43,6 +43,7 @@ def python_2d_gl_polaron(nq: int = 80) -> dict[str, float]:
     d = 1.0 + e_q
     e1 = -float(np.sum(w / d))
     dw_sig1 = -float(np.sum(w / (d * d)))
+    d2w_sig1 = -2.0 * float(np.sum(w / (d ** 3)))
 
     q1 = q[:, None]
     q2 = q[None, :]
@@ -63,6 +64,8 @@ def python_2d_gl_polaron(nq: int = 80) -> dict[str, float]:
     e2_norm = e1 * dw_sig1
     z2_rain = float(np.sum(W2 * (2.0 * ang1 / (d1 ** 3) + ang2 / (d1 * d1))))
     z2_cross = float(np.sum(W2 * (ang1 * (1.0 / (d1 * d1 * d2) + 1.0 / (d1 * d2 * d2)) + ang2 / (d1 * d2))))
+    minus_e1_d2w_sig1 = -e1 * d2w_sig1
+    dz_rs2 = z2_rain + z2_cross + minus_e1_d2w_sig1
     return {
         "nq": nq,
         "E1": e1,
@@ -73,6 +76,11 @@ def python_2d_gl_polaron(nq: int = 80) -> dict[str, float]:
         "E2_total": e2_rain + e2_cross + e2_norm,
         "Z2_rainbow": z2_rain,
         "Z2_cross": z2_cross,
+        "d2_omega_Sigma1": d2w_sig1,
+        "minus_E1_d2Sigma1": minus_e1_d2w_sig1,
+        "dZ_rs_2nd_total": dz_rs2,
+        "Z_rs_2nd_order": 1.0 - dw_sig1 + dz_rs2,
+        "Z_qp_2nd_coeff": dw_sig1 * dw_sig1 - dz_rs2,
     }
 
 
@@ -90,20 +98,33 @@ def main() -> None:
     diff_e2_cross = abs(py_pol["E2_cross"] - cu["E2_cross"])
     diff_e2_tot = abs(py_pol["E2_total"] - cu["E2_total"])
     diff_z2_cross = abs(py_pol["Z2_cross"] - cu["Z2_cross"])
+    diff_d2w = abs(py_pol["d2_omega_Sigma1"] - cu["d2_omega_Sigma1"])
+    diff_zrs2 = abs(py_pol["Z_rs_2nd_order"] - cu["Z_rs_2nd_order"])
     assert diff_e1 < 1e-8
     assert diff_e2_rain < 1e-6
     assert diff_e2_cross < 1e-6
     assert diff_e2_tot < 1e-6
     assert diff_z2_cross < 1e-5
+    assert diff_d2w < 1e-8
+    assert diff_zrs2 < 1e-5
+    assert abs(cu["d2_omega_Sigma1"] - (-0.75)) < 1e-8
+    assert abs(cu["minus_E1_d2Sigma1"] - (-0.75)) < 1e-8
 
     # Exact literature benchmark: 2nd-order Frohlich polaron coefficient E_2 / (alpha^2 w_0)
     # Hohler & Mullensiefen (1959) Z. Phys. 157, 159: -0.015919622...
-    # Compute exact 80-dps Arb closed-form for E_1 = -alpha and verify 3-mode alpha_j sum
+    # Exact 80-dps Arb closed-form for E_1, d2Sigma1/dw2, and -E1*d2Sigma1/dw2
     f_poles, c_list = partial_fractions_three_mode(W_TO_MEV, W_LO_MEV)
     alphas = [(c / EPS_INF) * (M_STAR / (arb(2) * l / HA_TO_MEV)).sqrt() for c, l in zip(c_list, W_LO_MEV)]
     e1_arb_mev = -sum(a * l for a, l in zip(alphas, W_LO_MEV))
+    d2sig1_arb_per_mev = -sum(arb(3) / arb(4) * a / l for a, l in zip(alphas, W_LO_MEV))
+    minus_e1_d2sig1_arb = -e1_arb_mev * d2sig1_arb_per_mev
     assert abs(float(e1_arb_mev.mid()) - sto["E1_meV"]) < 1e-9
     assert abs(float(e1_arb_mev.mid()) - sto["E1_quad_meV"]) < 1e-8
+    assert abs(float(d2sig1_arb_per_mev.mid()) - sto["d2_omega_Sigma1_per_meV"]) < 1e-10
+    assert abs(float(minus_e1_d2sig1_arb.mid()) - sto["minus_E1_d2Sigma1"]) < 1e-9
+    sto_dz_check = sto["Z2_rainbow"] + sto["Z2_cross"] + sto["minus_E1_d2Sigma1"]
+    assert abs(sto_dz_check - sto["dZ_rs_2nd_total"]) < 1e-9
+    assert abs((sto["Z1_rs"] + sto_dz_check) - sto["Z_rs_2nd_order"]) < 1e-9
 
     # Also verify exact T=0 Matsubara-axis identity for single-mode crossed self-energy:
     # Sigma_X^(2)(k=0, i0) = int_{q1,q2} |g1|^2 |g2|^2 int dv1/(2pi) dv2/(2pi)
@@ -140,6 +161,8 @@ def main() -> None:
             "E2_cross": diff_e2_cross,
             "E2_total": diff_e2_tot,
             "Z2_cross": diff_z2_cross,
+            "d2_omega_Sigma1": diff_d2w,
+            "Z_rs_2nd_order": diff_zrs2,
         },
         "matsubara_to_rs_crossed_identity": {
             "test_point": {"e1": 0.7, "e2": 1.3, "e12": 2.9},
@@ -150,6 +173,8 @@ def main() -> None:
         },
         "sto_3mode_dilute": sto,
         "sto_E1_arb_meV": arb_dict(e1_arb_mev, 14),
+        "sto_d2Sigma1_arb_per_meV": arb_dict(d2sig1_arb_per_mev, 14),
+        "sto_minus_E1_d2Sigma1_arb": arb_dict(minus_e1_d2sig1_arb, 14),
         "sto_one_mode_alpha_eff_E2_meV": e2_eff_scaling_meV,
         "sto_3mode_vs_1mode_E2_ratio": sto["E2_total_meV"] / e2_eff_scaling_meV,
         "checks_passed": True,
@@ -158,7 +183,8 @@ def main() -> None:
     print("Wrote", DATA_DIR / "results_t2.json")
     print(f"  Py vs C++ E2_total diff = {diff_e2_tot:.3e}, Matsubara vs RS diff = {mat_err:.3e}")
     print(f"  STO 3-mode E2_total = {sto['E2_total_meV']:.4f} meV vs 1-mode alpha_eff = {e2_eff_scaling_meV:.4f} meV")
-    print(f"  STO 3-mode Z2_cross = {sto['Z2_cross']:.4f} ({sto['Z_cross_over_Z1_minus_1']:.3f} x (Z1-1))")
+    print(f"  STO 3-mode Z2_rain = {sto['Z2_rainbow']:.4f}, Z2_cross = {sto['Z2_cross']:.4f}, -E1*d2Sig1 = {sto['minus_E1_d2Sigma1']:.4f}")
+    print(f"  STO 3-mode dZ_rs2 = {sto['dZ_rs_2nd_total']:.4f} ({sto['Z_rs2_shift_over_Z1_minus_1']:.3f} x (Z1-1)), Z_rs_2nd = {sto['Z_rs_2nd_order']:.4f}")
 
 
 if __name__ == "__main__":

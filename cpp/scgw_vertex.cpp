@@ -336,6 +336,22 @@ int run_polaron(const std::string& out_path) {
     }
     double e2_norm = e1 * dw_sig1; // = (-1) * (-1/2) = +0.5
     double e2_total = e2_rain + e2_cross + e2_norm;
+    // Exact second derivative of Sigma_1(w) = -alpha / sqrt(1 - w) at w = 0:
+    //   d^2 Sigma_1 / dw^2 = -2 * int |g_q|^2 / (1 + q^2/2)^3 = -3/4
+    double d2w_sig1 = -2.0 * ([&]() {
+        double s = 0.0;
+        for (int i = 0; i < nq; ++i) {
+            double q, dq;
+            map_q(gx[i], q0, q, dq);
+            double d = 1.0 + 0.5 * q * q;
+            s += pref * gw[i] * dq / (d * d * d);
+        }
+        return s;
+    })();
+    double minus_e1_d2w_sig1 = -e1 * d2w_sig1; // = -0.75
+    double dz_rs2 = z2_rain + z2_cross + minus_e1_d2w_sig1;
+    double z_rs_2nd = 1.0 - dw_sig1 + dz_rs2;
+    double z_qp_c2 = dw_sig1 * dw_sig1 - dz_rs2; // Z_QP = 1/Z_RS = 1 - a/2 + c2*a^2
     // Also exact analytic formula for E_2_total / alpha^2 = -0.015919622... (check: (e2_cross_only) vs rain+norm!)
     // WAIT: exact 2nd-order Frohlich polaron coefficient is -0.015919622...
     // Check: in RS PT at E_0 = 0, E_2 = e2_rain + e2_cross + e2_norm.
@@ -350,12 +366,14 @@ int run_polaron(const std::string& out_path) {
     double alpha_sum = 0.0;
     double e1_sto_meV = 0.0;
     double d_sig1_sto = 0.0;
+    double d2_sig1_sto_au = 0.0;
     for (int j = 0; j < 3; ++j) {
         wLO_au[j] = kWLO_meV[j] / kHaToMeV;
         alphas[j] = (C[j] / kEpsInf) * std::sqrt(kMStar / (2.0 * wLO_au[j]));
         alpha_sum += alphas[j];
         e1_sto_meV -= alphas[j] * kWLO_meV[j];
         d_sig1_sto -= 0.5 * alphas[j];
+        d2_sig1_sto_au -= 0.75 * alphas[j] / wLO_au[j];
     }
     // 3-mode exact 2-phonon RS energy (summing over all 3x3 mode pairs (a,b)!)
     int nq3 = 80;
@@ -419,6 +437,12 @@ int run_polaron(const std::string& out_path) {
     }
     double e2_norm_sto = (e1_sto_meV / kHaToMeV) * d_sig1_sto;
     double e2_tot_sto_meV = (e2_rain_sto + e2_cross_sto + e2_norm_sto) * kHaToMeV;
+    double minus_e1_d2_sto = -(e1_sto_meV / kHaToMeV) * d2_sig1_sto_au;
+    double dz_rs2_sto = z2_rain_sto + z2_cross_sto + minus_e1_d2_sto;
+    double z_rs_2nd_sto = 1.0 - d_sig1_sto + dz_rs2_sto;
+    double z_qp_1st_resum_sto = 1.0 / (1.0 - d_sig1_sto);
+    double z_qp_2nd_resum_sto = 1.0 / z_rs_2nd_sto;
+    double z_qp_2nd_exp_sto = 1.0 + d_sig1_sto + (d_sig1_sto * d_sig1_sto - dz_rs2_sto);
 
     // Also compute 2-phonon single-mode exact analytic check at alpha = 1 AND effective alpha_eff!
     // Exact Smondyrev (1986) / Hohler-Mullensiefen (1959) closed form:
@@ -463,6 +487,11 @@ int run_polaron(const std::string& out_path) {
     out << "    \"E2_conv_diff\": " << std::abs(e2_total - e2_total_coarse) << ",\n";
     out << "    \"Z2_rainbow\": " << z2_rain << ",\n";
     out << "    \"Z2_cross\": " << z2_cross << ",\n";
+    out << "    \"d2_omega_Sigma1\": " << d2w_sig1 << ",\n";
+    out << "    \"minus_E1_d2Sigma1\": " << minus_e1_d2w_sig1 << ",\n";
+    out << "    \"dZ_rs_2nd_total\": " << dz_rs2 << ",\n";
+    out << "    \"Z_rs_2nd_order\": " << z_rs_2nd << ",\n";
+    out << "    \"Z_qp_2nd_coeff\": " << z_qp_c2 << ",\n";
     out << "    \"cross_over_rainbow_E2\": " << (e2_cross / e2_rain) << ",\n";
     out << "    \"cross_over_rainbow_Z2\": " << (z2_cross / z2_rain) << "\n";
     out << "  },\n";
@@ -472,20 +501,29 @@ int run_polaron(const std::string& out_path) {
     out << "    \"E1_meV\": " << e1_sto_meV << ",\n";
     out << "    \"E1_quad_meV\": " << (e1_sto_chk * kHaToMeV) << ",\n";
     out << "    \"Z1_rs\": " << (1.0 - d_sig1_sto) << ",\n";
+    out << "    \"Z_qp_1st_resummed\": " << z_qp_1st_resum_sto << ",\n";
     out << "    \"E2_rainbow_meV\": " << (e2_rain_sto * kHaToMeV) << ",\n";
     out << "    \"E2_cross_meV\": " << (e2_cross_sto * kHaToMeV) << ",\n";
     out << "    \"E2_rs_norm_meV\": " << (e2_norm_sto * kHaToMeV) << ",\n";
     out << "    \"E2_total_meV\": " << e2_tot_sto_meV << ",\n";
     out << "    \"Z2_rainbow\": " << z2_rain_sto << ",\n";
     out << "    \"Z2_cross\": " << z2_cross_sto << ",\n";
-    out << "    \"Z_rs_2nd_order\": " << (1.0 - d_sig1_sto + z2_rain_sto + z2_cross_sto) << ",\n";
+    out << "    \"d2_omega_Sigma1_per_meV\": " << (d2_sig1_sto_au / kHaToMeV) << ",\n";
+    out << "    \"minus_E1_d2Sigma1\": " << minus_e1_d2_sto << ",\n";
+    out << "    \"dZ_rs_2nd_total\": " << dz_rs2_sto << ",\n";
+    out << "    \"Z_rs_2nd_order\": " << z_rs_2nd_sto << ",\n";
+    out << "    \"Z_qp_2nd_resummed\": " << z_qp_2nd_resum_sto << ",\n";
+    out << "    \"Z_qp_2nd_expanded\": " << z_qp_2nd_exp_sto << ",\n";
+    out << "    \"Z_rs2_shift_over_Z1_minus_1\": " << (dz_rs2_sto / (-d_sig1_sto)) << ",\n";
     out << "    \"Z_cross_over_Z1_minus_1\": " << (z2_cross_sto / (-d_sig1_sto)) << "\n";
     out << "  }\n";
     out << "}\n";
     std::cout << "POLARON E1=" << e1 << " E2_rain=" << e2_rain << " E2_cross=" << e2_cross
-              << " E2_tot=" << e2_total << " (conv=" << std::abs(e2_total - e2_total_coarse) << ")\n";
+              << " E2_tot=" << e2_total << " dZ_rs2=" << dz_rs2 << " (conv=" << std::abs(e2_total - e2_total_coarse) << ")\n";
     std::cout << "STO3 E1=" << e1_sto_meV << " meV E2_cross=" << (e2_cross_sto * kHaToMeV)
-              << " meV E2_tot=" << e2_tot_sto_meV << " meV Z2_cross=" << z2_cross_sto << "\n";
+              << " meV E2_tot=" << e2_tot_sto_meV << " meV Z2_rain=" << z2_rain_sto
+              << " Z2_cross=" << z2_cross_sto << " -E1*d2Sig1=" << minus_e1_d2_sto
+              << " dZ_rs2=" << dz_rs2_sto << " Z_rs_2nd=" << z_rs_2nd_sto << "\n";
     return 0;
 }
 

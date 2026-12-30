@@ -76,6 +76,7 @@ def main() -> None:
     t4 = load_json("results_t4.json")
     t5 = load_json("results_t5.json")
     cpp_pol = load_json("cpp_polaron.json")
+    cpp_pi = load_json("cpp_pi_check.json")
     cpp_scgw = load_json("cpp_scgw_vertex_freq.json")
     cpp_ff = load_json("cpp_finite_f_freq.json")
     cpp_conv = load_json("cpp_convergence_freq.json")
@@ -84,7 +85,7 @@ def main() -> None:
 
     for name, payload in [
         ("results_t1", t1), ("results_t2", t2), ("results_t4", t4), ("results_t5", t5),
-        ("cpp_polaron", cpp_pol), ("cpp_scgw_vertex_freq", cpp_scgw),
+        ("cpp_polaron", cpp_pol), ("cpp_pi_check", cpp_pi), ("cpp_scgw_vertex_freq", cpp_scgw),
         ("cpp_finite_f_freq", cpp_ff), ("cpp_convergence_freq", cpp_conv),
         ("cpp_reconcile", cpp_rec),
         ("source_audit", audit),
@@ -111,6 +112,24 @@ def main() -> None:
     e2_unit = float(cpp_pol["single_mode_unit_alpha"]["E2_total"])
     assert -0.015925 < e2_unit < -0.015915
     assert float(cpp_pol["single_mode_unit_alpha"]["E2_conv_diff"]) < 1e-6
+    assert abs(float(cpp_pol["single_mode_unit_alpha"]["d2_omega_Sigma1"]) - (-0.75)) < 1e-8
+    assert abs(float(cpp_pol["single_mode_unit_alpha"]["minus_E1_d2Sigma1"]) - (-0.75)) < 1e-8
+    sto_p = cpp_pol["sto_3mode_dilute"]
+    assert -8.0 < float(sto_p["minus_E1_d2Sigma1"]) < -7.0
+    dz_sto = float(sto_p["Z2_rainbow"]) + float(sto_p["Z2_cross"]) + float(sto_p["minus_E1_d2Sigma1"])
+    assert abs(dz_sto - float(sto_p["dZ_rs_2nd_total"])) < 1e-9
+    assert abs((float(sto_p["Z1_rs"]) + dz_sto) - float(sto_p["Z_rs_2nd_order"])) < 1e-9
+    assert 3.5 < float(sto_p["Z_rs_2nd_order"]) < 4.2, f"Unrepaired Z_rs_2nd_order: {sto_p['Z_rs_2nd_order']}"
+    assert abs(float(t2["sto_minus_E1_d2Sigma1_arb"]["mid"]) - float(sto_p["minus_E1_d2Sigma1"])) < 1e-9
+
+    # --- Polarization G=G0 regression & GW0 strong-entry checks ---
+    assert cpp_pi["passed"] is True
+    assert len(cpp_pi["g0_tests"]) >= 2
+    for pt in cpp_pi["g0_tests"]:
+        assert pt["g0_zeros"] == 0, f"G=G0 returned zeros: {pt}"
+        assert pt["strong_g0_zeros"] == 0, f"G=G0 zeroed |V*Pi|>0.1 entries: {pt}"
+        assert pt["g0_max_abs_err"] < 1e-12, f"G=G0 max_abs_err too large: {pt}"
+        assert pt["gw0_strong_zeros"] == 0, f"GW0 zeroed |V*Pi|>0.1 entries: {pt}"
 
     # --- Theorem 3 checks (scGW suite + O(W^2) conserving vertex shifts) ---
     runs = cpp_scgw["runs"]
@@ -128,7 +147,15 @@ def main() -> None:
     assert 1.00 <= gw0_1e17["lambda"] <= 1.30, f"GW0 1e17 out of Fig. 2(A) band: {gw0_1e17['lambda']}"
     assert 1.15 <= gw0_1e18["lambda"] <= 1.48, f"GW0 1e18 out of Fig. 2(A) band: {gw0_1e18['lambda']}"
     assert 1.20 <= gw0_6p3e18["lambda"] <= 1.55, f"GW0 6.3e18 out of Fig. 2(A) band: {gw0_6p3e18['lambda']}"
-    assert gw0_1e17["lambda"] >= scgw_1e17["lambda"] - 0.05
+    assert gw0_1e17["lambda"] > scgw_1e17["lambda"] > 0.0
+    # Verify scGW strictly below GW0 across the full dome (Fig. 2A ordering) and Pi converged
+    for n_tgt in (1e16, 1e17, 1e18, 6.3e18, 1e20, 1e21, 1e22):
+        r_gw0 = next(r for r in runs if r["method"] == "GW0" and abs(r["n_cm3"] - n_tgt) / n_tgt < 0.02 and r["T_K"] == 1.0)
+        r_sc = next(r for r in runs if r["method"] == "scGW" and abs(r["n_cm3"] - n_tgt) / n_tgt < 0.02 and r["T_K"] == 1.0)
+        assert r_sc["lambda"] < r_gw0["lambda"], f"scGW >= GW0 at n={n_tgt}: {r_sc['lambda']} vs {r_gw0['lambda']}"
+        assert r_sc["pi_iters"] >= 3 and r_sc["pi_res"] < 5e-3, f"Pi unconverged at n={n_tgt}: {r_sc['pi_iters']}, {r_sc['pi_res']}"
+    scgw_6p3e18 = next(r for r in runs if r["method"] == "scGW" and abs(r["n_cm3"] - 6.3e18) < 1e17 and r["T_K"] == 1.0)
+    assert 1.05 <= scgw_6p3e18["lambda"] <= 1.30, f"scGW 6.3e18 out of Fig. 2(A) band: {scgw_6p3e18['lambda']}"
     assert 1.3 < scgw_1e17["Z_kF"] < 3.0
     # Verify two-seed consistency, lobe identities, error bars & screened Sigma_X^(2) sum identities
     vertex_runs = [r for r in runs if "vertex_avg" in r]
@@ -230,6 +257,10 @@ def main() -> None:
         "f_poles_STO": f_sto,
         "polaron_unit_alpha_E2_total": e2_unit,
         "polaron_sto_Z2_cross": float(cpp_pol["sto_3mode_dilute"]["Z2_cross"]),
+        "polaron_sto_minus_E1_d2Sigma1": float(sto_p["minus_E1_d2Sigma1"]),
+        "polaron_sto_Z_rs_2nd_order": float(sto_p["Z_rs_2nd_order"]),
+        "pi_check_g0_max_abs_err": max(float(pt["g0_max_abs_err"]) for pt in cpp_pi["g0_tests"]),
+        "pi_check_gw0_strong_zeros": sum(int(pt["gw0_strong_zeros"]) for pt in cpp_pi["g0_tests"]),
         "grid_rel_diff_pps12_vs_pps16": grid_rel_diff,
         "scgw_run_count": len(runs),
         "vertex_run_count": len(vertex_runs),

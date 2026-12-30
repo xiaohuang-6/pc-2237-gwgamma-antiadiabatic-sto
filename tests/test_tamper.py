@@ -1,4 +1,4 @@
-"""52 independent tamper and negative-control tests for PC-2237.
+"""60 independent tamper and negative-control tests for PC-2237.
 
 Verifies that:
   - Python optimization (-O, -OO, PYTHONOPTIMIZE=1, PYTHONOPTIMIZE=2) exits literally 2.
@@ -168,6 +168,19 @@ def main() -> None:
     ][:1])
     tamper_data("T45_ff_y_lh_err_negative", "cpp_finite_f_freq.json", lambda d: d["rows"][0].__setitem__("dlam_Y_LH_err", -0.01))
     tamper_data("T46_ff_sig_sum_corrupt", "cpp_finite_f_freq.json", lambda d: d["rows"][0].__setitem__("dlam_SigNet_00", d["rows"][0]["dlam_SigNet_00"] + 1.0))
+    # iter105 targeted tampers (Points 1, 2, 3)
+    tamper_data("T47_pi_check_g0_nonzero_err", "cpp_pi_check.json", lambda d: d["g0_tests"][0].__setitem__("g0_max_abs_err", 1e-6))
+    tamper_data("T48_pi_check_g0_zeros_gt_0", "cpp_pi_check.json", lambda d: d["g0_tests"][0].__setitem__("g0_zeros", 5))
+    tamper_data("T49_pi_check_gw0_strong_zeros_gt_0", "cpp_pi_check.json", lambda d: d["g0_tests"][0].__setitem__("gw0_strong_zeros", 3))
+    tamper_data("T50_scgw_6p3e18_above_gw0", "cpp_scgw_vertex_freq.json", lambda d: [
+        r.__setitem__("lambda", 1.377) for r in d["runs"] if r["method"] == "scGW" and abs(r["n_cm3"] - 6.3e18) < 1e17 and r["T_K"] == 1.0
+    ])
+    tamper_data("T51_scgw_pi_unconverged", "cpp_scgw_vertex_freq.json", lambda d: [
+        r.__setitem__("pi_res", 0.25) for r in d["runs"] if r["method"] == "scGW" and abs(r["n_cm3"] - 1e17) < 1e15 and r["T_K"] == 1.0
+    ])
+    tamper_data("T52_polaron_old_buggy_Zrs2_11p452", "cpp_polaron.json", lambda d: d["sto_3mode_dilute"].__setitem__("Z_rs_2nd_order", 11.451652378927024))
+    tamper_data("T53_polaron_missing_minus_E1_d2Sig1", "cpp_polaron.json", lambda d: d["sto_3mode_dilute"].__setitem__("minus_E1_d2Sigma1", 0.0))
+    tamper_data("T54_t2_d2Sig1_wrong", "results_t2.json", lambda d: d["sto_minus_E1_d2Sigma1_arb"].__setitem__("mid", -1.0))
 
     # 37: Forbidden PDF inside repo rejected by manifest builder
     def _forbidden_pdf(td: Path) -> subprocess.CompletedProcess[str]:
